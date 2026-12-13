@@ -379,7 +379,7 @@ const SONGS = [ // in the order the albums appear
   { q: ['Perfect Pinterest Garden Ninajirachi underscores', 'Porter Robinson Perfect Pinterest Garden'], must: 'pinterest' },
   { q: ['Cobrah Only Fire Sweat It Out', 'SWEAT IT OUT Cobrah'], must: 'sweat it out' }
 ];
-const music = { el: null, idx: -1, urls: [], want: -1 };
+const music = { el: null, idx: -1, urls: [], want: -1, bufs: [], src: null, gain: null, chip: null };
 function silentWav() { // a 0.1 s silent WAV, made on the spot
   const n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
   w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -387,33 +387,61 @@ function silentWav() { // a 0.1 s silent WAV, made on the spot
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
 if (MUSIC) {
-  music.el = new Audio(); music.el.loop = true; music.el.preload = 'auto'; music.el.playsInline = true;
-  // phones only let audio start from a touch: prime the player on the first one
+  music.el = new Audio(); music.el.loop = true; music.el.preload = 'auto'; music.el.playsInline = true; music.el.setAttribute('playsinline', '');
   addEventListener('pointerup', function prime() { removeEventListener('pointerup', prime); const a = music.el; a.src = silentWav(); a.play().then(() => a.pause()).catch(() => {}); }, { passive: true });
-  // look up each preview once (JSONP — the Search API is meant to be called straight from the page)
+  // find each preview: several stores and spellings, JSONP straight from the page
+  const STORES = ['KR', 'US', 'GB', 'JP'];
   SONGS.forEach((song, i) => {
-    let tries = 0;
+    const tries = []; for (const q of song.q) for (const c of STORES) tries.push([q, c]);
+    let n = 0;
     const ask = () => {
-      const q = song.q[tries]; if (!q) return; const cb = '__bias_song' + i + '_' + tries;
-      window[cb] = res => { delete window[cb];
+      const t = tries[n++]; if (!t) return; const cb = '__bias_song' + i + '_' + n;
+      const sc = document.createElement('script'); let done = false;
+      const fail = () => { if (done) return; done = true; delete window[cb]; sc.remove(); ask(); };
+      window[cb] = res => { if (done) return; done = true; delete window[cb]; sc.remove();
         const hit = (res.results || []).find(r => r.previewUrl && (r.trackName || '').toLowerCase().includes(song.must));
-        if (hit) { music.urls[i] = hit.previewUrl; if (music.want === i) playSong(i); } else { tries++; ask(); } };
-      const sc = document.createElement('script'); sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=10&country=KR&callback=${cb}`;
-      sc.onerror = () => { tries++; ask(); }; document.head.appendChild(sc);
+        if (hit) { music.urls[i] = hit.previewUrl; preload(i); if (music.want === i) playSong(i); } else ask(); };
+      sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(t[0])}&entity=song&limit=15&country=${t[1]}&callback=${cb}`;
+      sc.onerror = fail; setTimeout(fail, 6000); document.head.appendChild(sc);
     };
     ask();
   });
 }
-function playSong(i) {
-  music.want = i; const a = music.el; if (!a) return;
-  if (i < 0) { if (!a.paused) a.pause(); music.idx = -1; SFX.ambLevel(cur && (cur.key === 'main' || cur.key === 'hub') ? 1 : 0.35); return; }
-  if (music.idx === i && !a.paused) return;
-  const url = music.urls[i]; if (!url) return;
-  music.idx = i; a.src = url; a.currentTime = 0; a.play().catch(() => {});
-  SFX.ambLevel(0.0001); // the music steps aside while a song plays
+// decode the preview into the site's own (already unlocked) sound engine; if the file can't be read that way, the audio element plays it
+function preload(i) {
+  if (music.bufs[i] !== undefined) return; music.bufs[i] = null;
+  fetch(music.urls[i]).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(ab => { const g = SFX.graph(); if (!g) throw 0; return new Promise((res, rej) => g.c.decodeAudioData(ab, res, rej)); })
+    .then(buf => { music.bufs[i] = buf; if (music.want === i && music.idx !== i) playSong(i); })
+    .catch(() => { music.bufs[i] = false; });
 }
-if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n'); cr.textContent = '♪ 30초 미리듣기 · Apple Music';
-  cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5'; al.root.appendChild(cr); }, 0);
+function stopAll() {
+  if (music.src) { try { const g = SFX.graph(); music.gain.gain.setTargetAtTime(0, g.c.currentTime, 0.15); music.src.stop(g.c.currentTime + 0.6); } catch (e) {} music.src = null; }
+  if (music.el && !music.el.paused) music.el.pause();
+}
+function showChip(on) {
+  if (!music.chip) { const al = S('album'); const c = mk('button', 'songchip'); c.textContent = '♪ 탭해서 듣기';
+    c.style.cssText = 'position:absolute;left:16px;top:610px;z-index:60;padding:6px 10px;border:1px solid #000;border-radius:999px;background:#fff;font:600 11px/1 system-ui,-apple-system,sans-serif;cursor:pointer;pointer-events:auto;display:none';
+    ['pointerdown', 'pointerup'].forEach(ev => c.addEventListener(ev, e => e.stopPropagation()));
+    c.addEventListener('click', e => { e.stopPropagation(); const i = music.want; if (i < 0) return; const a = music.el; a.src = music.urls[i]; a.currentTime = 0; a.play().then(() => { music.idx = i; showChip(false); }).catch(() => {}); });
+    al.root.appendChild(c); music.chip = c; }
+  music.chip.style.display = on ? 'block' : 'none';
+}
+function playSong(i) {
+  music.want = i;
+  if (i < 0) { stopAll(); music.idx = -1; showChip(false); SFX.ambLevel(cur && (cur.key === 'main' || cur.key === 'hub') ? 1 : 0.35); return; }
+  if (music.idx === i) return;
+  const url = music.urls[i]; if (!url) return;
+  const buf = music.bufs[i], g = SFX.graph();
+  if (buf && g && g.c.state === 'running') {
+    stopAll(); const src = g.c.createBufferSource(), gain = g.c.createGain(); src.buffer = buf; src.loop = true;
+    gain.gain.setValueAtTime(0, g.c.currentTime); gain.gain.linearRampToValueAtTime(0.9, g.c.currentTime + 0.6);
+    src.connect(gain).connect(g.out); src.start(); music.src = src; music.gain = gain; music.idx = i; showChip(false); SFX.ambLevel(0.0001); return;
+  }
+  if (buf === null) return; // still decoding: it starts as soon as it's ready
+  stopAll(); const a = music.el; a.src = url; a.currentTime = 0;
+  a.play().then(() => { music.idx = i; showChip(false); SFX.ambLevel(0.0001); }).catch(() => showChip(true)); // blocked → one tap starts it
+}
 const BOXWIN = []; // [in, out] of each album's info box on the album timeline
 if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147203957/.test(n.nm) && n.t && n.t.OPACITY) { const k = n.t.OPACITY; BOXWIN.push([k[0][0], k[3][0]]); }
 BOXWIN.sort((a, b) => a[0] - b[0]);
@@ -703,6 +731,7 @@ const SFX = (() => {
   addEventListener('keydown', () => { if (!amb) { startAmb(); if (amb) setLevel(pendingLevel, 1.6); } });
   document.addEventListener('visibilitychange', () => { if (!ctx) return; document.visibilityState === 'hidden' ? ctx.suspend() : ctx.resume(); });
   return {
+    graph() { const c = ac(); return c ? { c, out } : null; },
     ambLevel(x) { setLevel(x); },
     // marker on paper: band-passed noise with a rough texture, only while the pen is down
     // '2026' being written: a very quiet pencil on paper — tiny scratchy grains, only while the pen is down
