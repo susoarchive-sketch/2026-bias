@@ -427,8 +427,8 @@ function showChip(on) {
     al.root.appendChild(c); music.chip = c; }
   music.chip.style.display = on ? 'block' : 'none';
 }
-function playSong(i) {
-  music.want = i;
+function playSong(i, keep) {
+  music.want = i; if (i < 0 && !keep) {}
   if (i < 0) { stopAll(); music.idx = -1; showChip(false); SFX.ambLevel(cur && (cur.key === 'main' || cur.key === 'hub') ? 1 : 0.35); return; }
   if (music.idx === i) return;
   const url = music.urls[i]; if (!url) return;
@@ -447,10 +447,8 @@ if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147
 BOXWIN.sort((a, b) => a[0] - b[0]);
 function musicTick() {
   if (!MUSIC) return;
-  if (!cur || cur.key !== 'album' || album.mode === 'ring') { if (music.want !== -1 || (music.el && !music.el.paused)) playSong(-1); return; }
-  const t = album.mode === 'play' ? cur.t : album.t;
-  const i = BOXWIN.findIndex(([a, b]) => t >= a - 0.2 && t <= b + 0.6);
-  if (i >= 0 && i !== music.want) playSong(i);
+  if (!cur || cur.key !== 'album' || album.mode === 'ring') { if (music.want !== -1 || (music.el && !music.el.paused)) playSong(-1); if (!cur || cur.key !== 'album') music.active = false; return; }
+  // songs change only from the visitor's own taps and swipes (handled where they happen)
 }
 function frame(now) {
   if (cur && !paused) {
@@ -907,11 +905,15 @@ function albumParts(scr) {
 function calibrate(scr) { // which ring cover is the big one at each album
   const R = albumParts(scr); if (R.coverOf) return R.coverOf;
   const keep = scr.t; R.coverOf = new Map();
+  const R0 = scr.root.getBoundingClientRect(), sc = R0.width / W;
   R.holds.forEach((h, i) => {
     scr.apply(h); let best = null, bw = 0;
-    for (const k of R.kids) { const r = k.getBoundingClientRect(); if (r.width > bw) { bw = r.width; best = k; } }
+    // the album shown at this moment is the big cover sitting just left of its info box (box starts at x≈203)
+    for (const k of R.kids) { const r = k.getBoundingClientRect(), cx = (r.left + r.width / 2 - R0.left) / sc, cy = (r.top + r.height / 2 - R0.top) / sc;
+      if (cx > 200 || cy < 300 || cy > 560) continue; if (r.width > bw) { bw = r.width; best = k; } }
     if (best && !R.coverOf.has(best)) R.coverOf.set(best, i);
   });
+  window.__coverMap = [...R.coverOf.entries()].map(([k, i]) => [R.kids.indexOf(k), i]);
   scr.apply(keep); return R.coverOf;
 }
 function hint() {}
@@ -981,16 +983,24 @@ function hookAlbum(scr) {
         const i0 = H.reduce((bi, h, k) => Math.abs(h - t0) < Math.abs(H[bi] - t0) ? k : bi, 0);
         if (i === i0 && Math.abs(dx) > 40) i = Math.max(0, Math.min(H.length - 1, i0 + (dx < 0 ? 1 : -1)));
         i = Math.max(i0 - 1, Math.min(i0 + 1, i)); // one album per swipe
-        if (i !== i0) SFX.tok(i > i0 ? 990 : 740, 0.32); glideTo(H[i]);
+        if (i !== i0) SFX.tok(i > i0 ? 990 : 740, 0.32); glideTo(H[i]); if (MUSIC && music.active && i !== i0) { music.userPaused = false; playSong(i); }
       }
       return;
     }
     if (album.mode === 'ring') {
       const map = calibrate(scr);
-      for (const [k, i] of map) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { toAlbum(scr, i); return; } }
+      for (const [k, i] of map) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { toAlbum(scr, i); if (MUSIC) { music.active = true; music.userPaused = false; playSong(i); } return; } }
       // a cover without a story: a small shake, the ring stays
       for (const k of R.kids) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { SFX.duk(); k.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); } }
       return;
+    }
+    if (MUSIC) {
+      const map = calibrate(scr), t = album.mode === 'play' ? scr.t : album.t;
+      const idx = BOXWIN.findIndex(([a, b]) => t >= a - 0.2 && t <= b + 0.6);
+      for (const [k, i] of map) { if (i !== idx) continue; const r = k.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+          if (album.mode === 'play') { album.mode = 'hold'; album.t = R.holds[i]; glideTo(R.holds[i]); }
+          music.active = true; if (music.idx === i) { music.userPaused = true; playSong(-1, true); } else { music.userPaused = false; playSong(i); } return; } }
     }
     toRing(scr);
   };
