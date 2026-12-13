@@ -639,7 +639,7 @@ function hookTabs(scr) {
   if (['album', 'films', 'people', 'book', 'books', 'book7'].includes(scr.key)) {
     const backTo = () => (scr.key === 'book7' ? show('books') : goHome());
     const back = mk('div', 'back'); back.title = 'back'; back.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(back);
-    const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 112.16, films: 113.32, people: 115.79, books: 122.4, book7: 129.53 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
+    const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 122.4, films: 122.4, people: 115.79, books: 122.4, book7: 122.4 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
     chip.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(chip);
     const lab = scr.byId[BACK_IDS[scr.key]]; if (lab) { lab.classList.add('hit'); lab.addEventListener('click', e => { e.stopPropagation(); backTo(); }); }
   }
@@ -652,7 +652,7 @@ hookZoom(S('book7'));
 
 let stageBox = [0, 0];
 // vertical range of each screen that holds content (design px); the rest is plain background
-const BAND = { main: [52, 770], hub: [52, 770], album: [86, 610], films: [96, 668], people: [86, 722], books: [96, 760], book7: [96, 760] };
+const BAND = { main: [52, 770], hub: [52, 770], album: [86, 610], films: [86, 668], people: [86, 722], books: [86, 750], book7: [86, 750] };
 const lvhProbe = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none'; document.documentElement.appendChild(d); return d; })();
 function fit() {
   const vw = document.documentElement.clientWidth || innerWidth;
@@ -666,7 +666,7 @@ function fit() {
   let s = vw / W; if ((bb - ba) * s > vh) s = vh / (bb - ba);
   const Vd = vh / s; // visible design height
   let o; // design y shown at the top of the screen
-  if (Vd >= H) o = (H - Vd) / 2; else o = Math.max(bb - Vd, Math.min(ba, (ba + bb) / 2 - Vd / 2));
+  if (Vd >= H) o = (H - Vd) / 2; else o = ba; // every screen starts at its band top, so the back button sits in the same spot on each
   const x = (vw - W * s) / 2, y = -o * s;
   app.style.left = '0'; app.style.top = '0'; app.style.transformOrigin = '0 0';
   app.style.transform = `translate(${x}px,${y}px) scale(${s})`;
