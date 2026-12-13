@@ -389,24 +389,21 @@ function silentWav() { // a 0.1 s silent WAV, made on the spot
 if (MUSIC) {
   music.el = new Audio(); music.el.loop = true; music.el.preload = 'auto'; music.el.playsInline = true; music.el.setAttribute('playsinline', '');
   addEventListener('pointerup', function prime() { removeEventListener('pointerup', prime); const a = music.el; a.src = silentWav(); a.play().then(() => a.pause()).catch(() => {}); }, { passive: true });
-  // find each preview: several stores and spellings, JSONP straight from the page
-  const STORES = ['KR', 'US'];
-  SONGS.forEach((song, i) => {
-    const tries = []; for (const q of song.q) for (const c of STORES) tries.push([q, c]);
-    let n = 0;
-    const ask = () => {
-      const t = tries[n++]; if (!t) return; const cb = '__bias_song' + i + '_' + n;
-      const sc = document.createElement('script'); let done = false;
-      const fail = () => { if (done) return; done = true; delete window[cb]; sc.remove(); ask(); };
-      window[cb] = res => { if (done) return; done = true; delete window[cb]; sc.remove();
-        const hit = (res.results || []).find(r => r.previewUrl && (r.trackName || '').toLowerCase().includes(song.must));
-        if (hit) { music.urls[i] = hit.previewUrl; preload(i); musicStatus(); if (music.want === i) playSong(i); } else ask(); };
-      const lim = t[0] === song.q[song.q.length - 1] ? 100 : 15; // the artist-only search is the last resort
-      sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(t[0])}&media=music&entity=song&limit=${lim}&country=${t[1]}&callback=${cb}`;
-      sc.onerror = fail; setTimeout(fail, 15000); document.head.appendChild(sc);
-    };
-    ask();
-  });
+  // the five songs by their Apple Music ids: one lookup request for all of them (searching ran into Apple's rate limit)
+  const IDS = [[1632378460], [1655225514, 1617723599], [1494929865], [6810990585], [1758427154]];
+  const all = IDS.flat().join(',');
+  let attempt = 0;
+  const lookup = () => {
+    const store = ['us', 'kr', 'gb'][attempt % 3]; const cb = '__bias_lookup' + attempt; attempt++;
+    const sc = document.createElement('script'); let done = false;
+    const retry = () => { if (done) return; done = true; delete window[cb]; sc.remove(); if (music.urls.filter(Boolean).length < 5 && attempt < 9) setTimeout(lookup, attempt < 3 ? 300 : 20000); };
+    window[cb] = res => { if (done) return; done = true; delete window[cb]; sc.remove();
+      for (const r of res.results || []) { const i = IDS.findIndex(ids => ids.includes(r.trackId)); if (i >= 0 && r.previewUrl && !music.urls[i]) { music.urls[i] = r.previewUrl; preload(i); if (music.want === i) playSong(i); } }
+      musicStatus(); if (music.urls.filter(Boolean).length < 5 && attempt < 9) setTimeout(lookup, attempt < 3 ? 300 : 20000); };
+    sc.src = `https://itunes.apple.com/lookup?id=${all}&entity=song&country=${store}&callback=${cb}`;
+    sc.onerror = retry; setTimeout(retry, 15000); document.head.appendChild(sc);
+  };
+  lookup();
 }
 // decode the preview into the site's own (already unlocked) sound engine; if the file can't be read that way, the audio element plays it
 function preload(i) {
@@ -446,7 +443,7 @@ function playSong(i, keep) {
 if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n');
   cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5;white-space:nowrap'; al.root.appendChild(cr); music.credit = cr; musicStatus(); }, 0);
 function musicStatus() { const el = music.credit; if (!el) return; const n = music.urls.filter(Boolean).length;
-  el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v5 · ${n}/5)`; }
+  el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v6 · ${n}/5)`; }
 const BOXWIN = []; // [in, out] of each album's info box on the album timeline
 if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147203957/.test(n.nm) && n.t && n.t.OPACITY) { const k = n.t.OPACITY; BOXWIN.push([k[0][0], k[3][0]]); }
 BOXWIN.sort((a, b) => a[0] - b[0]);
