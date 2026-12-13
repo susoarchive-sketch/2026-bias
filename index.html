@@ -570,7 +570,7 @@ const SFX = (() => {
   return {
     ambLevel(x) { setLevel(x); },
     // marker on paper: band-passed noise with a rough texture, only while the pen is down
-    scribble(segs, vol = 0.2) {
+    scribble(segs, vol = 0.06) {
       const c = ac(); if (!c || !on) return; if (c.state !== 'running') { const at = performance.now(); c.resume().then(() => { const late = (performance.now() - at) / 1000; if (c.state === 'running' && late < 0.4) this.scribble(segs.map(([a, b]) => [Math.max(0, a - late), Math.max(0.01, b - late)]), vol); }); return; } const t0 = c.currentTime + 0.02;
       // pencil-on-paper: tiny scratchy grains (not a hiss), high and light
       const sr = c.sampleRate, end = segs[segs.length - 1][1] + 0.1, n = c.createBuffer(1, Math.ceil(sr * end), sr), d = n.getChannelData(0);
@@ -581,7 +581,7 @@ const SFX = (() => {
         i += len + gap;
       }
       const src = c.createBufferSource(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
-      src.buffer = n; bp.type = 'bandpass'; bp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 2200;
+      src.buffer = n; bp.type = 'bandpass'; bp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 2600;
       g.gain.setValueAtTime(0.0001, t0);
       for (const [a, b] of segs) { g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(vol, t0 + a + 0.03); g.gain.setValueAtTime(vol * 0.8, t0 + Math.max(a + 0.04, b - 0.04)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + b); }
       bp.frequency.setValueAtTime(4200, t0); for (const [a, b] of segs) { bp.frequency.setValueAtTime(3800 + Math.random() * 500, t0 + a); bp.frequency.linearRampToValueAtTime(4800 + Math.random() * 800, t0 + b); }
@@ -679,7 +679,7 @@ const SFX = (() => {
 // one note per dot as it lands on its tag (ALBUM → FILMS → PEOPLE → BOOK), rising
 const DOT_LANDS = [[2.7, 880], [2.9, 1108.73], [3.1, 1318.51], [3.3, 1760]];
 // '2026' waits, blank, for the first touch: then it is written with sound while the music starts
-const WRITE_IDS = new Set(['194:8011', '194:8012', '194:8013']);
+const WRITE_IDS = new Set(['194:8012']); // only the write-on mask; the group keeps its exit with the cover
 const WRITE_SEGS = [[0.05, 0.304], [0.314, 0.671], [0.696, 0.945], [0.955, 1.132], [1.151, 1.389], [1.411, 1.45]];
 const write = { at: null };
 const WRITE_DELAY = 1100; // ms: the music comes in first, then the pen
