@@ -312,7 +312,7 @@ function show(key, fade = 0.5) {
     setTimeout(() => { if (prev !== cur && prev.root.parentNode) { prev.root.remove(); prev.root.style.opacity = 1; prev.root.style.transition = 'none'; } }, fade * 1000 + 80);
   }
   if (fade) { next.root.style.transition = `opacity ${fade * 0.6}s ease-out ${fade * 0.4}s`; next.root.style.opacity = 1; }
-  cur = next; if (document.body.classList.contains('phone')) fit(); start = performance.now() + (fade ? fade * 400 : 0) - (START_AT[key] || 0) * 1000;
+  cur = next; if (next.peopleReset) next.peopleReset(); if (document.body.classList.contains('phone')) fit(); start = performance.now() + (fade ? fade * 400 : 0) - (START_AT[key] || 0) * 1000;
 }
 const START_AT = { book7: 1.45 };
 function goHome() { show.home = true; show('main'); }
@@ -449,6 +449,36 @@ function hookBooks(scr) {
   };
 }
 
+/* ---------- PEOPLE: once the motion has ended, each cell grows a little and changes colour under the finger ---------- */
+function hookPeople(scr) {
+  const COLS = [44, 107.9, 171.8, 235.69, 299.6], ROWS = [211, 298, 388.4, 478.8, 569.2, 662], SZ = 53.4;
+  const PAL = ['#8e83f8', '#7ee0bc', '#c3a1e3', '#e6fa74', '#4f8fe0', '#d2c39d']; // the site's own tag colours
+  const leaves = []; const walk = n => { if (n.c) n.c.forEach(walk); else leaves.push(n); }; D.screens.people.tree.forEach(walk);
+  const done = () => cur === scr && scr.t >= D.screens.people.dur - 0.05;
+  const all = [];
+  ROWS.forEach((y, r) => COLS.forEach((x, k) => {
+    const ns = leaves.filter(n => { const b = n.rb || n.b, cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; return b[2] < SZ + 8 && cx > x && cx < x + SZ && cy > y && cy < y + SZ; });
+    const els = ns.map(n => scr.byId[n.i]).filter(Boolean); if (!els.length) return;
+    const round = ns.some(n => n.nm === 'end circle');
+    // colour wash: multiplied over the cell so black lines stay black and white turns into the colour
+    const wash = mk('div', 'n'); wash.style.cssText = `position:absolute;left:${x + 1.2}px;top:${y + 1.2}px;width:${SZ - 2.4}px;height:${SZ - 2.4}px;border-radius:${round ? '50%' : '0'};mix-blend-mode:multiply;opacity:0;z-index:19;pointer-events:none;transition:opacity .3s ease, background-color .3s ease, scale .35s cubic-bezier(.34,1.56,.64,1)`;
+    scr.root.appendChild(wash);
+    const parts = [...els, wash]; all.push(...parts);
+    els.forEach(e => { e.style.transition = 'scale .35s cubic-bezier(.34,1.56,.64,1)'; });
+    const hot = mk('div', 'hit cellhot'); hot.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${SZ}px;height:${SZ}px;z-index:20;cursor:pointer`;
+    let ci = (r * 2 + k) % PAL.length, timer = null;
+    const on = () => { if (!done()) return; ci = (ci + 1 + Math.floor(Math.random() * (PAL.length - 1))) % PAL.length;
+      wash.style.backgroundColor = PAL[ci]; wash.style.opacity = '0.95'; parts.forEach(e => { e.style.scale = '1.1'; });
+      SFX.blip([440, 493.88, 554.37, 659.26, 739.99][k], 0.06); };
+    const off = () => { parts.forEach(e => { e.style.scale = ''; }); }; // the colour stays, the cell settles back
+    hot.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') on(); });
+    hot.addEventListener('pointerleave', off);
+    hot.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { on(); clearTimeout(timer); timer = setTimeout(off, 380); } });
+    scr.root.appendChild(hot);
+  }));
+  // fresh cells every time the screen is opened
+  scr.peopleReset = () => { for (const e of all) { e.style.scale = ''; if (e.style.mixBlendMode) e.style.opacity = '0'; } };
+}
 function hookZoom(scr) {
   const root = scr.root, layer = mk('div', 'pan'); layer.style.cssText = 'position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0';
   for (const el of [...root.children]) if (!el.classList.contains('back') && !el.classList.contains('backchip')) layer.appendChild(el);
@@ -578,18 +608,22 @@ const SFX = (() => {
   return {
     ambLevel(x) { setLevel(x); },
     // marker on paper: band-passed noise with a rough texture, only while the pen is down
-    // '2026' being written: the pen draws a run of music-box notes in the music's key, one phrase per stroke,
-    // resting when the pen lifts, then a soft chord when the last stroke ends
-    scribble(segs, vol = 0.16) {
+    // '2026' being written: a very quiet pencil on paper — tiny scratchy grains, only while the pen is down
+    scribble(segs, vol = 0.035) {
       const c = ac(); if (!c || !on) return; if (c.state !== 'running') { const at = performance.now(); c.resume().then(() => { const late = (performance.now() - at) / 1000; if (c.state === 'running' && late < 0.4) this.scribble(segs.map(([a, b]) => [Math.max(0, a - late), Math.max(0.01, b - late)]), vol); }); return; } const t0 = c.currentTime + 0.02;
-      // each stroke climbs a little higher, like the line moving down the page
-      const PH = [[5, 6, 7], [6, 7, 8, 9], [7, 8, 9], [8, 9], [9, 10, 11], [12]]; // indexes into KEY
-      segs.forEach(([a, b], k) => {
-        const notes = PH[k % PH.length], step = (b - a) / notes.length;
-        notes.forEach((ni, j) => tine(c, t0 + a + j * step, KEY[ni], vol * (0.75 + 0.25 * Math.random()), 0.5 + j * 0.05, 0.55));
-      });
-      const end = segs[segs.length - 1][1];
-      [880, 1108.73, 1318.51].forEach((f, i) => tine(c, t0 + end + 0.06 + i * 0.03, f, vol * 0.6, 1.1, 0.6));
+      const sr = c.sampleRate, end = segs[segs.length - 1][1] + 0.1, n = c.createBuffer(1, Math.ceil(sr * end), sr), d = n.getChannelData(0);
+      let i = 0;
+      while (i < d.length) {
+        const len = Math.floor(sr * (0.004 + Math.random() * 0.012)), amp = 0.3 + Math.random() * 0.7, gap = Math.floor(sr * Math.random() * 0.012);
+        for (let j = 0; j < len && i + j < d.length; j++) d[i + j] = (Math.random() * 2 - 1) * amp * Math.sin(Math.PI * j / len);
+        i += len + gap;
+      }
+      const src = c.createBufferSource(), bp = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = n; bp.type = 'bandpass'; bp.Q.value = 0.6; lp.type = 'lowpass'; lp.frequency.value = 6000;
+      g.gain.setValueAtTime(0.0001, t0);
+      for (const [a, b] of segs) { g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(vol, t0 + a + 0.04); g.gain.setValueAtTime(vol * 0.8, t0 + Math.max(a + 0.05, b - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + b); }
+      bp.frequency.setValueAtTime(3200, t0); for (const [a, b] of segs) { bp.frequency.setValueAtTime(3000 + Math.random() * 400, t0 + a); bp.frequency.linearRampToValueAtTime(3600 + Math.random() * 500, t0 + b); }
+      src.connect(bp).connect(lp).connect(g).connect(sx); src.start(t0); src.stop(t0 + end);
     },
     // the album covers spreading out from the ring into the cross: an airy rising sweep that lands
     spread(dur = 0.8, vol = 0.18) {
@@ -913,6 +947,7 @@ for (const k of Object.keys(D.screens)) hookTabs(S(k));
 hookAlbum(S('album'));
 hookMain(S('main'));
 hookBooks(S('books'));
+hookPeople(S('people'));
 hookZoom(S('book7'));
 
 let stageBox = [0, 0];
