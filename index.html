@@ -571,22 +571,18 @@ const SFX = (() => {
   return {
     ambLevel(x) { setLevel(x); },
     // marker on paper: band-passed noise with a rough texture, only while the pen is down
-    scribble(segs, vol = 0.06) {
+    // '2026' being written: the pen draws a run of music-box notes in the music's key, one phrase per stroke,
+    // resting when the pen lifts, then a soft chord when the last stroke ends
+    scribble(segs, vol = 0.16) {
       const c = ac(); if (!c || !on) return; if (c.state !== 'running') { const at = performance.now(); c.resume().then(() => { const late = (performance.now() - at) / 1000; if (c.state === 'running' && late < 0.4) this.scribble(segs.map(([a, b]) => [Math.max(0, a - late), Math.max(0.01, b - late)]), vol); }); return; } const t0 = c.currentTime + 0.02;
-      // pencil-on-paper: tiny scratchy grains (not a hiss), high and light
-      const sr = c.sampleRate, end = segs[segs.length - 1][1] + 0.1, n = c.createBuffer(1, Math.ceil(sr * end), sr), d = n.getChannelData(0);
-      let i = 0;
-      while (i < d.length) {
-        const len = Math.floor(sr * (0.004 + Math.random() * 0.012)), amp = 0.25 + Math.random() * 0.75, gap = Math.floor(sr * Math.random() * 0.01);
-        for (let j = 0; j < len && i + j < d.length; j++) { const e = Math.sin(Math.PI * j / len); d[i + j] = (Math.random() * 2 - 1) * amp * e; }
-        i += len + gap;
-      }
-      const src = c.createBufferSource(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
-      src.buffer = n; bp.type = 'bandpass'; bp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 2600;
-      g.gain.setValueAtTime(0.0001, t0);
-      for (const [a, b] of segs) { g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(vol, t0 + a + 0.03); g.gain.setValueAtTime(vol * 0.8, t0 + Math.max(a + 0.04, b - 0.04)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + b); }
-      bp.frequency.setValueAtTime(4200, t0); for (const [a, b] of segs) { bp.frequency.setValueAtTime(3800 + Math.random() * 500, t0 + a); bp.frequency.linearRampToValueAtTime(4800 + Math.random() * 800, t0 + b); }
-      src.connect(bp).connect(hp).connect(g).connect(sx); src.start(t0); src.stop(t0 + end);
+      // each stroke climbs a little higher, like the line moving down the page
+      const PH = [[5, 6, 7], [6, 7, 8, 9], [7, 8, 9], [8, 9], [9, 10, 11], [12]]; // indexes into KEY
+      segs.forEach(([a, b], k) => {
+        const notes = PH[k % PH.length], step = (b - a) / notes.length;
+        notes.forEach((ni, j) => tine(c, t0 + a + j * step, KEY[ni], vol * (0.75 + 0.25 * Math.random()), 0.5 + j * 0.05, 0.55));
+      });
+      const end = segs[segs.length - 1][1];
+      [880, 1108.73, 1318.51].forEach((f, i) => tine(c, t0 + end + 0.06 + i * 0.03, f, vol * 0.6, 1.1, 0.6));
     },
     // the album covers spreading out from the ring into the cross: an airy rising sweep that lands
     spread(dur = 0.8, vol = 0.18) {
