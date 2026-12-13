@@ -390,7 +390,7 @@ if (MUSIC) {
   music.el = new Audio(); music.el.loop = true; music.el.preload = 'auto'; music.el.playsInline = true; music.el.setAttribute('playsinline', '');
   addEventListener('pointerup', function prime() { removeEventListener('pointerup', prime); const a = music.el; a.src = silentWav(); a.play().then(() => a.pause()).catch(() => {}); }, { passive: true });
   // find each preview: several stores and spellings, JSONP straight from the page
-  const STORES = ['US', 'KR', 'GB'];
+  const STORES = ['KR', 'US'];
   SONGS.forEach((song, i) => {
     const tries = []; for (const q of song.q) for (const c of STORES) tries.push([q, c]);
     let n = 0;
@@ -400,9 +400,10 @@ if (MUSIC) {
       const fail = () => { if (done) return; done = true; delete window[cb]; sc.remove(); ask(); };
       window[cb] = res => { if (done) return; done = true; delete window[cb]; sc.remove();
         const hit = (res.results || []).find(r => r.previewUrl && (r.trackName || '').toLowerCase().includes(song.must));
-        if (hit) { music.urls[i] = hit.previewUrl; preload(i); if (music.want === i) playSong(i); } else ask(); };
-      sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(t[0])}&media=music&entity=song&limit=200&explicit=Yes&country=${t[1]}&callback=${cb}`;
-      sc.onerror = fail; setTimeout(fail, 6000); document.head.appendChild(sc);
+        if (hit) { music.urls[i] = hit.previewUrl; preload(i); musicStatus(); if (music.want === i) playSong(i); } else ask(); };
+      const lim = t[0] === song.q[song.q.length - 1] ? 100 : 15; // the artist-only search is the last resort
+      sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(t[0])}&media=music&entity=song&limit=${lim}&country=${t[1]}&callback=${cb}`;
+      sc.onerror = fail; setTimeout(fail, 15000); document.head.appendChild(sc);
     };
     ask();
   });
@@ -442,6 +443,10 @@ function playSong(i, keep) {
   stopAll(); const a = music.el; a.src = url; a.currentTime = 0;
   a.play().then(() => { music.idx = i; showChip(false); SFX.ambLevel(0.0001); }).catch(() => showChip(true)); // blocked → one tap starts it
 }
+if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n');
+  cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5;white-space:nowrap'; al.root.appendChild(cr); music.credit = cr; musicStatus(); }, 0);
+function musicStatus() { const el = music.credit; if (!el) return; const n = music.urls.filter(Boolean).length;
+  el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v5 · ${n}/5)`; }
 const BOXWIN = []; // [in, out] of each album's info box on the album timeline
 if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147203957/.test(n.nm) && n.t && n.t.OPACITY) { const k = n.t.OPACITY; BOXWIN.push([k[0][0], k[3][0]]); }
 BOXWIN.sort((a, b) => a[0] - b[0]);
@@ -887,7 +892,7 @@ function hookMain(scr) {
 }
 
 /* ---------- ALBUM: swipe through big covers, tap to fold into the ring, spin it, tap a cover to open it ---------- */
-const RING_T = 1.7, PLAY_T = 1.8;
+const RING_T = MUSIC ? 1.5 : 1.7, PLAY_T = 1.8; // music version waits in the ring before the motion's own tap on the first cover
 const album = { mode: 'play', rot: 0, vel: 0, t: 0, anim: null }; window.__album = album;
 function albumParts(scr) {
   if (scr.ring) return scr.ring;
