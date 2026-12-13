@@ -497,13 +497,15 @@ function hookFilms(scr) {
     if (open || busy) return; from = toLocal(im.getBoundingClientRect()); big.src = im.src;
     big.style.width = w + 'px'; big.style.height = h + 'px'; big.style.transition = 'none';
     big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`;
-    box.style.display = 'block'; void big.offsetWidth; big.style.transition = ''; box.style.backgroundColor = 'rgba(255,255,255,.86)';
+    big.style.opacity = '1'; box.style.display = 'block'; void big.offsetWidth; big.style.transition = ''; box.style.backgroundColor = 'rgba(255,255,255,.86)';
     big.style.transform = `translate(${bx}px,${by}px) scale(1)`; x.style.opacity = '1'; open = true; busy = true; setTimeout(() => busy = false, 450); SFX.pop(0.5, 1.15);
   };
   const hide = () => {
     if (!open || busy) return; open = false; busy = true;
-    big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`; box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0';
-    SFX.pop(0.45, 0.8); setTimeout(() => { busy = false; if (!open) box.style.display = 'none'; }, 500);
+    // fade out where it is: the cylinder has kept turning, so flying back to where it was tapped would show it in the wrong spot
+    big.style.transition = 'transform .28s ease-out, opacity .22s ease-out'; big.style.transform = `translate(${bx + w * 0.03}px,${by + h * 0.03}px) scale(0.94)`; big.style.opacity = '0';
+    box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0';
+    SFX.pop(0.45, 0.8); setTimeout(() => { busy = false; if (!open) { box.style.display = 'none'; big.style.opacity = '1'; big.style.transition = ''; } }, 320);
   };
   // a tap on a photo opens it (a drag doesn't)
   let d = null;
@@ -515,7 +517,7 @@ function hookFilms(scr) {
   ['pointerdown', 'pointerup', 'click'].forEach(ev => box.addEventListener(ev, e => e.stopPropagation()));
   x.addEventListener('click', e => { e.stopPropagation(); hide(); });
   box.addEventListener('click', e => { if (e.target === box) hide(); });
-  scr.filmsReset = () => { open = false; busy = false; box.style.display = 'none'; box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0'; };
+  scr.filmsReset = () => { open = false; busy = false; box.style.display = 'none'; big.style.opacity = '1'; box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0'; };
 }
 function hookZoom(scr) {
   const root = scr.root, layer = mk('div', 'pan'); layer.style.cssText = 'position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0';
