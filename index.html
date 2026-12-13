@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fcff02">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>2026 Bias</title>
 <meta name="claude:search" content="A phone-sized interactive archive of favourite things from 2026. A yellow cover screen with sticker-like type gives way to a white card and four coloured tags; tapping a tag opens animated album, film, people and book screens, and tapping the top edge returns. Y2K sticker-collage motion piece.">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#ececec;-webkit-tap-highlight-color:transparent}
-body.phone{background:#fffde6}
+body.phone{background:#fffde6;transition:background-color .5s}
 #stage{user-select:none;-webkit-user-select:none;-webkit-user-drag:none;position:fixed;left:50%;top:50%;width:393px;height:852px;transform-origin:50% 50%;overflow:hidden;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.18);border-radius:28px}
 body.phone #stage{border-radius:0;box-shadow:none}
 .screen{position:absolute;inset:0;background-size:100% 100%;overflow:hidden}
@@ -266,7 +269,17 @@ const S = k => screens[k] || (screens[k] = new Screen(k));
 const LOOP = { hub: [0, D.screens.hub.dur], album: [0, D.screens.album.dur], films: [0, D.screens.films.dur], people: [0, D.screens.people.dur], book: [3.2, D.screens.book.dur], books: [0, 2], book7: [4.7, D.screens.book7.dur] };
 let cur = null, start = 0, paused = false, manualT = null;
 
+const EDGE = { main: ['#fcff02', '#fffffe'], hub: ['#fcff02', '#fffffe'], album: ['#ffffff', '#ffffff'], films: ['#ffffff', '#ffffff'], people: ['#fcff02', '#fffffe'], books: ['#fcff02', '#fffffe'], book7: ['#ffffff', '#ffffff'] };
+function edgeColor(key) {
+  const [t, b] = EDGE[key] || ['#ffffff', '#ffffff'];
+  // the strip under the status bar / Dynamic Island takes the screen's top colour, the bottom strip its bottom colour
+  document.documentElement.style.backgroundColor = t;
+  if (document.body.classList.contains('phone')) document.body.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%)`;
+  else document.body.style.background = '';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t);
+}
 function show(key, fade = 0.5) {
+  edgeColor(key);
   const next = S(key); const prev = cur;
   if (key === 'album') albumReset(next);
   if (next.zoomReset) next.zoomReset();
@@ -624,7 +637,7 @@ hookZoom(S('book7'));
 function fit() {
   const vv = window.visualViewport, vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight;
   const phone = vw < 500 || (matchMedia('(pointer:coarse)').matches && vw < vh);
-  document.body.classList.toggle('phone', phone);
+  document.body.classList.toggle('phone', phone); if (cur) edgeColor(cur.key);
   if (!phone) { const s = Math.min(vw / W, vh / H); app.style.transform = `translate(-50%,-50%) scale(${s})`; return; }
   // phone: fill the width edge to edge; extra height is trimmed from the mock status bar first, then the bottom
   const s = vw / W, excess = H * s - vh;
