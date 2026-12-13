@@ -444,7 +444,7 @@ function playSong(i, keep) {
 if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n');
   cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5;white-space:nowrap'; al.root.appendChild(cr); music.credit = cr; musicStatus(); }, 0);
 function musicStatus() { const el = music.credit; if (!el) return; const n = music.urls.filter(Boolean).length;
-  el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v8 · ${n}/5)`; }
+  el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v9 · ${n}/5)`; }
 const BOXWIN = []; // [in, out] of each album's info box on the album timeline
 if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147203957/.test(n.nm) && n.t && n.t.OPACITY) { const k = n.t.OPACITY; BOXWIN.push([k[0][0], k[3][0]]); }
 BOXWIN.sort((a, b) => a[0] - b[0]);
@@ -454,41 +454,68 @@ function musicTick() {
   // songs change only from the visitor's own taps and swipes (handled where they happen)
 }
 
-/* ---------- music version: a ring of hundreds of tiny dots around the playing cover, each hopping with its own slice of the song ---------- */
-const beat = { cv: null, ctx: null, N: 300, lvl: null, phase: 0, tempoAt: 0, pulse: 0 };
+/* ---------- music version: the playing cover turns into a round grid of dots (its own colours) that dance with the song ---------- */
+const beat = { cv: null, ctx: null, grids: {}, cols: null, kick: 0, avg: 0, last: 0, tempoAt: 0, hidden: null, G: 30 };
 const BPM = [140, 92, 104, 150, 130]; // a steady pulse when the preview can't be listened to (Know My Name, Doritos, Acid, Pinterest, Sweat)
-const RINGCOL = ['#8e83f8', '#7ee0bc', '#c3a1e3', '#e6fa74', '#4f8fe0', '#d2c39d'];
 function beatCanvas() {
   if (beat.cv) return;
   const al = S('album'); const cv = document.createElement('canvas'), dpr = Math.min(3, window.devicePixelRatio || 1);
-  cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:15;pointer-events:none;opacity:0;transition:opacity .4s ease`;
-  al.root.appendChild(cv); beat.cv = cv; beat.ctx = cv.getContext('2d'); beat.ctx.scale(dpr, dpr); beat.lvl = new Float32Array(beat.N);
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:15;pointer-events:none;opacity:0;transition:opacity .35s ease`;
+  al.root.appendChild(cv); beat.cv = cv; beat.ctx = cv.getContext('2d'); beat.ctx.scale(dpr, dpr); beat.cols = new Float32Array(beat.G);
 }
+// sample the cover into a G×G grid of colours + brightness (once per cover)
+function coverGrid(cov) {
+  const img = cov.querySelector('img'); if (!img || !img.complete || !img.naturalWidth) return null;
+  if (beat.grids[img.src.length + ':' + img.src.slice(-40)]) return beat.grids[img.src.length + ':' + img.src.slice(-40)];
+  const G = beat.G, c = document.createElement('canvas'); c.width = c.height = G; const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0, G, G); const d = x.getImageData(0, 0, G, G).data, cells = [];
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const o = (j * G + i) * 4, r = d[o], g = d[o + 1], b = d[o + 2];
+    cells.push({ i, j, col: `rgb(${r},${g},${b})`, lum: (0.299 * r + 0.587 * g + 0.114 * b) / 255, seed: Math.random() * 6.28 }); }
+  return beat.grids[img.src.length + ':' + img.src.slice(-40)] = cells;
+}
+function showCover(cov, show) { const im = cov && cov.querySelector('img'); if (im) im.style.opacity = show ? '' : '0'; }
 function beatTick() {
   if (!MUSIC) return;
   if (music.credit) music.credit.style.opacity = album.mode === 'ring' ? '1' : '0'; // the note only shows while choosing, so it never sits on a cover
   const on = cur && cur.key === 'album' && album.mode === 'hold' && music.idx >= 0 && (music.src || (music.el && !music.el.paused));
-  if (!on) { if (beat.cv) beat.cv.style.opacity = '0'; return; }
-  beatCanvas();
-  const map = calibrate(cur); let cov = null; for (const [k, i] of map) if (i === music.idx) cov = k;
-  if (!cov) return; const R0 = cur.root.getBoundingClientRect(), sc = R0.width / W, r = cov.getBoundingClientRect();
-  const cx = (r.left + r.width / 2 - R0.left) / sc, cy = (r.top + r.height / 2 - R0.top) / sc, rad = Math.max(r.width, r.height) / sc * 0.5 * 1.18 + 6;
-  beat.cv.style.opacity = '1';
-  const N = beat.N, L = beat.lvl, now = performance.now();
-  // what each dot hears: the song's spectrum spread round the circle (mirrored so the ring is symmetric); or a steady made-up pulse
+  let cov = null; if (on) { const map = calibrate(cur); for (const [k, i] of map) if (i === music.idx) cov = k; }
+  if (beat.hidden && beat.hidden !== cov) { showCover(beat.hidden, true); beat.hidden = null; }
+  if (!on || !cov) { if (beat.cv) beat.cv.style.opacity = '0'; return; }
+  beatCanvas(); const cells = coverGrid(cov); if (!cells) return;
+  const R0 = cur.root.getBoundingClientRect(), sc = R0.width / W, r = cov.getBoundingClientRect();
+  const x0 = (r.left - R0.left) / sc, y0 = (r.top - R0.top) / sc, w = r.width / sc, h = r.height / sc, G = beat.G, cw = w / G, ch = h / G;
+  const cx = x0 + w / 2, cy = y0 + h / 2, R = Math.min(w, h) / 2 * 1.02;
+  // listen: each column gets its slice of the spectrum (left = low, right = high); the kick swells the whole disc
+  const now = performance.now(), C = beat.cols;
   if (music.live && music.an) {
-    music.an.getByteFrequencyData(music.fd); const F = music.fd, nb = Math.floor(F.length * 0.6);
-    for (let k = 0; k < N; k++) { const half = k < N / 2 ? k : N - 1 - k; const bi = Math.floor(Math.pow(half / (N / 2), 1.7) * nb) + 1; const v = F[bi] / 255; L[k] = Math.max(v * v, L[k] * 0.86); }
+    music.an.getByteFrequencyData(music.fd); const F = music.fd, nb = Math.floor(F.length * 0.55);
+    for (let i = 0; i < G; i++) { const bi = Math.floor(Math.pow(i / G, 1.6) * nb) + 1; const v = F[bi] / 255; C[i] = Math.max(v * v, C[i] * 0.82); }
+    let lo = 0; for (let k = 1; k < 6; k++) lo += F[k]; lo /= 5; beat.avg = beat.avg * 0.93 + lo * 0.07;
+    if (lo > beat.avg * 1.15 && lo > 120 && now - beat.last > 200) { beat.last = now; beat.kick = 1; }
   } else {
-    const iv = 60000 / (BPM[music.idx] || 120); if (now - beat.tempoAt > iv) { beat.tempoAt = now; beat.pulse = 1; } beat.pulse *= 0.9;
-    for (let k = 0; k < N; k++) { const half = k < N / 2 ? k : N - 1 - k; const v = beat.pulse * (1 - half / N) * (0.55 + 0.45 * Math.sin(k * 0.7 + now / 140)); L[k] = Math.max(v, L[k] * 0.86); }
+    const iv = 60000 / (BPM[music.idx] || 120); if (now - beat.tempoAt > iv) { beat.tempoAt = now; beat.kick = 1; }
+    for (let i = 0; i < G; i++) { const v = beat.kick * (0.5 + 0.5 * Math.sin(i * 0.6 + now / 160)); C[i] = Math.max(v * (1 - i / G * 0.5), C[i] * 0.82); }
   }
-  beat.phase += 0.0015;
+  beat.kick *= 0.86;
+  if (beat.hidden !== cov) { showCover(cov, false); beat.hidden = cov; }
+  beat.cv.style.opacity = '1';
   const g = beat.ctx; g.clearRect(0, 0, W, H);
-  for (let k = 0; k < N; k++) {
-    const a = beat.phase + k / N * Math.PI * 2 - Math.PI / 2, hop = 26 * L[k], rr = rad + hop;
-    g.fillStyle = RINGCOL[k % RINGCOL.length]; g.beginPath(); g.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 1.15 + 1.1 * L[k], 0, Math.PI * 2); g.fill();
+  for (const c of cells) {
+    const px = x0 + (c.i + 0.5) * cw, py = y0 + (c.j + 0.5) * ch, dx = px - cx, dy = py - cy, dist = Math.hypot(dx, dy);
+    if (dist > R) continue;                                           // a round disc, like the reference
+    const v = C[c.i], twinkle = 0.5 + 0.5 * Math.sin(now / 120 + c.seed);
+    const push = 1 + 0.09 * beat.kick * (dist / R);                    // the kick: the whole disc swells outward
+    const X = cx + dx * push, Y = cy + dy * push - v * 3.2 * twinkle;   // loud columns hop a little
+    const base = Math.min(cw, ch) * 0.5, rad = base * (0.6 + 0.42 * v + 0.12 * beat.kick);
+    if (c.lum < 0.2) {                                                // dark parts: thin outline rings, or a star when the music peaks there
+      if (v > 0.6 && twinkle > 0.6) star(g, X, Y, rad * 1.15, '#e6fa74');
+      else { g.strokeStyle = 'rgba(120,108,92,.85)'; g.lineWidth = 0.6; g.beginPath(); g.arc(X, Y, rad * 0.85, 0, 6.283); g.stroke(); }
+    } else if (v > 0.72 && twinkle > 0.72) star(g, X, Y, rad * 1.2, c.col);
+    else { g.fillStyle = c.col; g.beginPath(); g.arc(X, Y, rad * 0.9, 0, 6.283); g.fill(); }
   }
+}
+function star(g, x, y, r, col) { // a four-pointed sparkle, like the diamonds in the reference
+  g.fillStyle = col; g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
 }
 function frame(now) {
   if (cur && !paused) {
