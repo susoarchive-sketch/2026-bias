@@ -10,7 +10,7 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#ececec;-webkit-tap-highlight-color:transparent}
 body.phone{position:fixed;inset:0;touch-action:none;background:#fffde6;transition:background-color .5s}
 #stage{user-select:none;-webkit-user-select:none;-webkit-user-drag:none;position:fixed;left:50%;top:50%;width:393px;height:852px;transform-origin:50% 50%;overflow:hidden;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.18);border-radius:28px}
-body.phone #stage{border-radius:0;box-shadow:none}
+body.phone #stage{border-radius:0;box-shadow:none;transition:transform .5s cubic-bezier(.22,1,.36,1)}
 .screen{position:absolute;inset:0;background-size:100% 100%;overflow:hidden}
 .n{position:absolute;box-sizing:border-box;pointer-events:none}
 .n>img.selfbg{position:absolute;inset:0}
@@ -302,7 +302,7 @@ function show(key, fade = 0.5) {
     setTimeout(() => { if (prev !== cur && prev.root.parentNode) { prev.root.remove(); prev.root.style.opacity = 1; prev.root.style.transition = 'none'; } }, fade * 1000 + 80);
   }
   if (fade) { next.root.style.transition = `opacity ${fade * 0.6}s ease-out ${fade * 0.4}s`; next.root.style.opacity = 1; }
-  cur = next; start = performance.now() + (fade ? fade * 400 : 0) - (START_AT[key] || 0) * 1000;
+  cur = next; if (document.body.classList.contains('phone')) fit(); start = performance.now() + (fade ? fade * 400 : 0) - (START_AT[key] || 0) * 1000;
 }
 const START_AT = { book7: 1.45 };
 function goHome() { show.home = true; show('main'); }
@@ -641,6 +641,8 @@ hookBooks(S('books'));
 hookZoom(S('book7'));
 
 let stageBox = [0, 0];
+// vertical range of each screen that holds content (design px); the rest is plain background
+const BAND = { main: [52, 770], hub: [52, 770], album: [86, 610], films: [96, 668], people: [86, 722], books: [96, 760], book7: [96, 760] };
 const lvhProbe = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none'; document.documentElement.appendChild(d); return d; })();
 function fit() {
   const vw = document.documentElement.clientWidth || innerWidth;
@@ -648,9 +650,14 @@ function fit() {
   const phone = vw < 500 || (matchMedia('(pointer:coarse)').matches && vw < vh);
   document.body.classList.toggle('phone', phone);
   if (!phone) { app.style.left = app.style.top = app.style.transformOrigin = ''; const s = Math.min(vw / W, innerHeight / H); app.style.transform = `translate(-50%,-50%) scale(${s})`; return; }
-  // phone: the whole design is visible (nothing cropped); the space around it continues the screen's own top→bottom gradient
-  const s = Math.min(vw / W, vh / H);
-  const x = (vw - W * s) / 2, y = (vh - H * s) / 2;
+  // phone: fill the width; only the empty top/bottom background of each screen is trimmed so its content stays whole.
+  // If a screen's content is still taller than the phone, it shrinks just enough to fit (small side margins).
+  const [ba, bb] = BAND[cur ? cur.key : 'main'] || [0, H];
+  let s = vw / W; if ((bb - ba) * s > vh) s = vh / (bb - ba);
+  const Vd = vh / s; // visible design height
+  let o; // design y shown at the top of the screen
+  if (Vd >= H) o = (H - Vd) / 2; else o = Math.max(bb - Vd, Math.min(ba, (ba + bb) / 2 - Vd / 2));
+  const x = (vw - W * s) / 2, y = -o * s;
   app.style.left = '0'; app.style.top = '0'; app.style.transformOrigin = '0 0';
   app.style.transform = `translate(${x}px,${y}px) scale(${s})`;
   stageBox = [y, y + H * s]; if (cur) edgeColor(cur.key);
