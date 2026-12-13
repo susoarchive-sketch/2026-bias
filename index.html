@@ -398,7 +398,7 @@ function hookBooks(scr) {
   const b7 = scr.byId['214:117']; if (b7) b7.classList.add('still');
   const sc = () => root.getBoundingClientRect().width / W;
   const local = (cx, cy) => { const r = root.getBoundingClientRect(), k = r.width / W; return [(cx - r.left) / k, (cy - r.top) / k]; };
-  const zoomAt = (mx, my, ns) => { ns = clamp(ns, 1, 3); P.x = mx - (mx - P.x) * ns / P.s; P.y = my - (my - P.y) * ns / P.s; P.s = ns; draw(); };
+  const zoomAt = (mx, my, ns) => { ns = clamp(ns, 1, 3); if (Math.abs(ns - P.s) > 0.002) zoomSound(ns > P.s ? 1 : -1); P.x = mx - (mx - P.x) * ns / P.s; P.y = my - (my - P.y) * ns / P.s; P.s = ns; draw(); };
   const pts = new Map(); let pinch = null;
   root.addEventListener('pointerdown', e => {
     if (cur !== scr || e.target.closest('.backchip,.back')) return; e.preventDefault();
@@ -451,7 +451,7 @@ function hookZoom(scr) {
   const fit = () => { Z.x = clamp(Z.x, W - W * Z.s, 0); Z.y = clamp(Z.y, H - H * Z.s, 0); };
   const draw = () => { layer.style.transform = `translate3d(${Z.x}px,${Z.y}px,0) scale(${Z.s})`; };
   const local = (cx, cy) => { const r = root.getBoundingClientRect(), k = r.width / W; return [(cx - r.left) / k, (cy - r.top) / k]; };
-  const zoomAt = (mx, my, ns) => { ns = clamp(ns, 1, 3); Z.x = mx - (mx - Z.x) * ns / Z.s; Z.y = my - (my - Z.y) * ns / Z.s; Z.s = ns; fit(); draw(); };
+  const zoomAt = (mx, my, ns) => { ns = clamp(ns, 1, 3); if (Math.abs(ns - Z.s) > 0.002) zoomSound(ns > Z.s ? 1 : -1); Z.x = mx - (mx - Z.x) * ns / Z.s; Z.y = my - (my - Z.y) * ns / Z.s; Z.s = ns; fit(); draw(); };
   root.addEventListener('wheel', e => { if (cur !== scr) return; e.preventDefault(); const [mx, my] = local(e.clientX, e.clientY); zoomAt(mx, my, Z.s * Math.exp(-e.deltaY * 0.0022)); }, { passive: false });
   const pts = new Map(); let pinch = null;
   root.addEventListener('pointerdown', e => { if (e.target.closest('.backchip,.back')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); root.setPointerCapture && root.setPointerCapture(e.pointerId); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: Z.s }; } else Z.down = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y }; });
@@ -463,9 +463,12 @@ function hookZoom(scr) {
   });
   const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; Z.down = null; };
   root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
-  root.addEventListener('dblclick', () => { Z.s = 1; Z.x = Z.y = 0; layer.style.transition = 'transform .4s cubic-bezier(.22,1,.36,1)'; draw(); setTimeout(() => layer.style.transition = '', 450); });
+  root.addEventListener('dblclick', () => { if (Z.s > 1.01) zoomSound(-1); Z.s = 1; Z.x = Z.y = 0; layer.style.transition = 'transform .4s cubic-bezier(.22,1,.36,1)'; draw(); setTimeout(() => layer.style.transition = '', 450); });
   scr.zoomReset = () => { Z.s = 1; Z.x = Z.y = 0; draw(); };
 }
+// '오옹~': one sound per zoom gesture (wheel / pinch fire many events), up when zooming in, down when zooming out
+const zs = { t: 0, dir: 0 };
+function zoomSound(dir) { const now = performance.now(); const same = dir === zs.dir && now - zs.t < 450; zs.t = now; if (same) return; zs.dir = dir; SFX.ong(dir); }
 function openBook7(books) {
   SFX.pop(0.5, 0.9);
   // the detail opens on the very same desk, so glide the desk back home first and switch without a cross-fade
@@ -647,6 +650,22 @@ const SFX = (() => {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.setValueAtTime(vol, t + dur * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
       src.connect(f).connect(g).connect(out); if (echo) { const sg = c.createGain(); sg.gain.value = 0.3; g.connect(sg).connect(echo); }
       src.start(t); src.stop(t + dur + 0.3);
+    },
+    // '오옹~' — a round, vocal 'o' that glides up (zoom in) or down (zoom out) with a little wobble
+    ong(dir = 1, vol = 0.32) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005, dur = 0.42;
+      const [f0, f1] = dir > 0 ? [440, 659.26] : [659.26, 440];
+      const o = c.createOscillator(), o2 = c.createOscillator(), vib = c.createOscillator(), vg = c.createGain();
+      o.type = 'triangle'; o2.type = 'sine'; vib.frequency.value = 7; vg.gain.value = 9; vib.connect(vg); vg.connect(o.frequency); vg.connect(o2.frequency);
+      for (const x of [o, o2]) { x.frequency.setValueAtTime(f0, t); x.frequency.exponentialRampToValueAtTime(f0 * (dir > 0 ? 0.94 : 1.06), t + 0.06); x.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.75); }
+      o2.detune.value = 1200;
+      const form = c.createBiquadFilter(); form.type = 'bandpass'; form.frequency.value = 700; form.Q.value = 1.4; // 'o' vowel
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      const g = c.createGain(), g2 = c.createGain(); g2.gain.value = 0.18;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol * 0.9, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(form).connect(lp).connect(g); o2.connect(g2).connect(g); g.connect(out);
+      if (echo) { const sg = c.createGain(); sg.gain.value = 0.35; g.connect(sg).connect(echo); }
+      [o, o2, vib].forEach(x => { x.start(t); x.stop(t + dur + 0.05); });
     },
     // wink: a quick bright twinkle
     wink(vol = 0.3) {
