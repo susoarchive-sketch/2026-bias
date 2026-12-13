@@ -435,16 +435,16 @@ function playSong(i, keep) {
     stopAll(); const src = g.c.createBufferSource(), gain = g.c.createGain(); src.buffer = buf; src.loop = true;
     gain.gain.setValueAtTime(0, g.c.currentTime); gain.gain.linearRampToValueAtTime(0.9, g.c.currentTime + 0.6);
     if (!music.an) { music.an = g.c.createAnalyser(); music.an.fftSize = 1024; music.an.smoothingTimeConstant = 0.5; music.fd = new Uint8Array(music.an.frequencyBinCount); }
-    src.connect(gain).connect(g.out); gain.connect(music.an); src.start(); music.src = src; music.gain = gain; music.idx = i; music.live = true; showChip(false); SFX.ambLevel(0.0001); return;
+    src.connect(gain).connect(g.out); gain.connect(music.an); src.start(0, Math.min(SONG_START[i] || 0, Math.max(0, buf.duration - 1))); music.src = src; music.gain = gain; music.idx = i; music.live = true; showChip(false); SFX.ambLevel(0.0001); return;
   }
   if (buf === null) return; // still decoding: it starts as soon as it's ready
-  stopAll(); const a = music.el; a.src = url; a.currentTime = 0;
+  stopAll(); const a = music.el; a.src = url; a.currentTime = SONG_START[i] || 0;
   a.play().then(() => { music.idx = i; music.live = false; showChip(false); SFX.ambLevel(0.0001); }).catch(() => showChip(true)); // blocked → one tap starts it
 }
 if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n');
   cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5;white-space:nowrap'; al.root.appendChild(cr); music.credit = cr; musicStatus(); }, 0);
 function musicStatus() { const el = music.credit; if (!el) return; const n = music.urls.filter(Boolean).length;
-  el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v10 · ${n}/5)`; }
+  el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v11 · ${n}/5)`; }
 const BOXWIN = []; // [in, out] of each album's info box on the album timeline
 if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147203957/.test(n.nm) && n.t && n.t.OPACITY) { const k = n.t.OPACITY; BOXWIN.push([k[0][0], k[3][0]]); }
 BOXWIN.sort((a, b) => a[0] - b[0]);
@@ -456,9 +456,11 @@ function musicTick() {
 
 /* ---------- music version: the playing cover turns into a round grid of dots (its own colours) that dance with the song ---------- */
 const beat = { cv: null, ctx: null, grids: {}, cols: null, kick: 0, avg: 0, last: 0, tempoAt: 0, hidden: null, G: 52 };
-const BPM = [140, 92, 104, 150, 130]; // a steady pulse when the preview can't be listened to (Know My Name, Doritos, Acid, Pinterest, Sweat)
+const BPM = [140, 92, 104, 150, 130];
+const SONG_START = [0, 0, 0, 0, 0]; // where each 30-second preview starts playing (seconds into the clip) // a steady pulse when the preview can't be listened to (Know My Name, Doritos, Acid, Pinterest, Sweat)
 function beatCanvas() {
   if (beat.cv) return;
+  const soty = S('album').byId['160:275839']; if (soty) soty.style.zIndex = 20; // the SOTY!!! sticker stays on top of the dot disc
   const al = S('album'); const cv = document.createElement('canvas'), dpr = Math.min(3, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:15;pointer-events:none;opacity:0;transition:opacity .35s ease`;
   al.root.appendChild(cv); beat.cv = cv; beat.ctx = cv.getContext('2d'); beat.ctx.scale(dpr, dpr); beat.cols = new Float32Array(beat.G);
@@ -491,12 +493,12 @@ function beatTick() {
     music.an.getByteFrequencyData(music.fd); const F = music.fd, nb = Math.floor(F.length * 0.55);
     for (let i = 0; i < G; i++) { const bi = Math.floor(Math.pow(i / G, 1.6) * nb) + 1; const v = F[bi] / 255; C[i] = Math.max(v * v, C[i] * 0.82); }
     let lo = 0; for (let k = 1; k < 6; k++) lo += F[k]; lo /= 5; beat.avg = beat.avg * 0.93 + lo * 0.07;
-    if (lo > beat.avg * 1.15 && lo > 120 && now - beat.last > 200) { beat.last = now; beat.kick = 1; }
+    if (lo > beat.avg * 1.1 && lo > 100 && now - beat.last > 180) { beat.last = now; beat.kick = 1; }
   } else {
     const iv = 60000 / (BPM[music.idx] || 120); if (now - beat.tempoAt > iv) { beat.tempoAt = now; beat.kick = 1; }
     for (let i = 0; i < G; i++) { const v = beat.kick * (0.5 + 0.5 * Math.sin(i * 0.6 + now / 160)); C[i] = Math.max(v * (1 - i / G * 0.5), C[i] * 0.82); }
   }
-  beat.kick *= 0.86;
+  beat.kick *= 0.82;
   if (beat.hidden !== cov) { showCover(cov, false); beat.hidden = cov; }
   beat.cv.style.opacity = '1';
   const g = beat.ctx; g.clearRect(0, 0, W, H);
@@ -504,10 +506,10 @@ function beatTick() {
     const px = x0 + (c.i + 0.5) * cw, py = y0 + (c.j + 0.5) * ch, dx = px - cx, dy = py - cy, dist = Math.hypot(dx, dy);
     if (dist > R) continue;                                           // a round disc, like the reference
     const v = C[c.i], twinkle = 0.5 + 0.5 * Math.sin(now / 120 + c.seed);
-    const push = 1 + 0.06 * beat.kick * (dist / R);                    // the kick: the whole disc swells outward
-    const X = cx + dx * push, Y = cy + dy * push - v * 2.2 * twinkle;   // loud columns hop a little
-    const base = Math.min(cw, ch) * 0.5, rad = base * (0.86 + 0.22 * v + 0.06 * beat.kick); // nearly touching, so the cover reads clearly
-    if (v > 0.78 && twinkle > 0.8) star(g, X, Y, rad * 1.25, c.lum < 0.2 ? '#e6fa74' : c.col); // peaks sparkle
+    const push = 1 + 0.16 * beat.kick * (dist / R);                    // the kick: the whole disc swells outward
+    const X = cx + dx * push, Y = cy + dy * push - v * 7 * twinkle;   // loud columns hop
+    const base = Math.min(cw, ch) * 0.5, rad = base * (0.72 + 0.6 * v + 0.25 * beat.kick); // nearly touching, so the cover reads clearly
+    if (v > 0.62 && twinkle > 0.65) star(g, X, Y, rad * 1.25, c.lum < 0.2 ? '#e6fa74' : c.col); // peaks sparkle
     else { g.fillStyle = c.col; g.beginPath(); g.arc(X, Y, rad, 0, 6.283); g.fill(); }
   }
 }
