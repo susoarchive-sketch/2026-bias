@@ -280,7 +280,7 @@ function edgeColor(key) {
   edgeTop.style.backgroundColor = t; edgeBot.style.backgroundColor = b;
   // the strip under the status bar / Dynamic Island takes the screen's top colour, the bottom strip its bottom colour
   const he = document.documentElement.style; he.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) no-repeat fixed`; he.backgroundColor = b; app.style.backgroundColor = b; // anything outside the page (behind Safari's bottom bar) takes the bottom colour
-  if (document.body.classList.contains('phone')) { document.body.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) ${b}`; document.body.style.minHeight = '100lvh'; }
+  if (document.body.classList.contains('phone')) { const sd = D.screens[key], bgu = sd && sd.assets[sd.bg]; document.body.style.background = (bgu ? `url(${bgu}) 0 ${stageBox[0]}px / 100% ${stageBox[1] - stageBox[0]}px no-repeat, ` : '') + `linear-gradient(${t} 0px, ${t} ${stageBox[0] + 1}px, ${b} ${stageBox[1] - 1}px, ${b} 100%) ${b}`; document.body.style.minHeight = '100lvh'; }
   else { document.body.style.background = ''; document.body.style.minHeight = ''; }
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t);
 }
@@ -640,18 +640,20 @@ hookMain(S('main'));
 hookBooks(S('books'));
 hookZoom(S('book7'));
 
+let stageBox = [0, 0];
 const lvhProbe = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none'; document.documentElement.appendChild(d); return d; })();
 function fit() {
   const vw = document.documentElement.clientWidth || innerWidth;
-  const vh = Math.max(innerHeight, lvhProbe.offsetHeight || 0); // large viewport: reaches behind Safari's toolbars
+  const vh = innerHeight; // the visible area between Safari's bars
   const phone = vw < 500 || (matchMedia('(pointer:coarse)').matches && vw < vh);
-  document.body.classList.toggle('phone', phone); if (cur) edgeColor(cur.key);
+  document.body.classList.toggle('phone', phone);
   if (!phone) { app.style.left = app.style.top = app.style.transformOrigin = ''; const s = Math.min(vw / W, innerHeight / H); app.style.transform = `translate(-50%,-50%) scale(${s})`; return; }
-  // phone: the design always covers the whole screen (behind the status bar and the toolbars), centred; nothing shows around it
-  const s = Math.max(vw / W, vh / H);
-  const x = (vw - W * s) / 2, y = Math.min(0, (vh - H * s) / 2);
+  // phone: the whole design is visible (nothing cropped); the space around it continues the screen's own top→bottom gradient
+  const s = Math.min(vw / W, vh / H);
+  const x = (vw - W * s) / 2, y = (vh - H * s) / 2;
   app.style.left = '0'; app.style.top = '0'; app.style.transformOrigin = '0 0';
   app.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  stageBox = [y, y + H * s]; if (cur) edgeColor(cur.key);
 }
 addEventListener('resize', fit); window.visualViewport && visualViewport.addEventListener('resize', fit); fit();
 show('main', 0);
