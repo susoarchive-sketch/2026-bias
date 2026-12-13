@@ -353,9 +353,16 @@ const CUES = (() => {
   };
   if (D.screens.people) D.screens.people.tree.forEach(walk);
   const big = Math.max(1, ...buckets.values());
-  C.people = [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([t, n]) => [t, n >= big * 0.8 && n > 20 ? () => SFX.sparkle(880, 0.2) : () => SFX.blip(PENTA[Math.floor(Math.random() * PENTA.length)] / 2, Math.min(0.16, 0.05 + n * 0.006))]);
+  // thinned to at most one soft, low note every 0.3 s so it murmurs under the music instead of chattering
+  const LOW = [220, 246.94, 277.18, 329.63, 369.99, 440];
+  const evs = [...buckets.entries()].sort((a, b) => a[0] - b[0]); C.people = []; let lastT = -1;
+  for (const [t, n] of evs) {
+    if (n >= big * 0.8 && n > 20) { C.people.push([t, () => { SFX.tok(440, 0.14); setTimeout(() => SFX.tok(554.37, 0.12), 70); setTimeout(() => SFX.tok(659.26, 0.1), 140); }]); lastT = t; continue; }
+    if (t - lastT < 0.3) continue; lastT = t;
+    C.people.push([t, () => SFX.blip(LOW[Math.floor(Math.random() * LOW.length)], 0.05)]);
+  }
   // the wink at the end: eye closes, then the star twinkles
-  C.people.push([7.78, () => SFX.tick(0.25, 1320)], [8.12, () => SFX.wink(0.32)]);
+  C.people.push([7.78, () => SFX.tick(0.12, 880)], [8.12, () => SFX.wink(0.1)]);
   C.people.sort((a, b) => a[0] - b[0]);
   return C;
 })();
@@ -600,8 +607,7 @@ const SFX = (() => {
     // PEOPLE's colour shuffles: very small music-box notes
     blip(freq, vol = 0.12) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const q = KEY.reduce((a, b) => Math.abs(b - freq * 2) < Math.abs(a - freq * 2) ? b : a);
-      tine(c, t, q, vol * 0.9, 0.28, 0.35);
+      tine(c, t, freq, vol, 0.35, 0.4);
     },
     // a tiny rising sparkle (SOTY!!!, colours settling)
     sparkle(base = 1318.5, vol = 0.22) { [1, 1.26, 1.5, 2].forEach((k, i) => setTimeout(() => this.tok(base * k, vol * (1 - i * 0.15)), i * 55)); },
@@ -673,11 +679,9 @@ const SFX = (() => {
       o.start(t); o.stop(t + 0.5);
     },
     // wink: a quick bright twinkle
-    wink(vol = 0.3) {
+    wink(vol = 0.1) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      [1760, 2217.46, 2637.02, 3520].forEach((f, i) => tine(c, t + i * 0.035, f, vol * (1 - i * 0.12), 0.35 + i * 0.1, 0.6));
-      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(5200, t + 0.12);
-      env(g, t, vol * 0.25, 0.01, 0.14); o.connect(g).connect(sx); o.start(t); o.stop(t + 0.2);
+      [1108.73, 1318.51, 1760].forEach((f, i) => tine(c, t + i * 0.06, f, vol * (1 - i * 0.2), 0.6 + i * 0.15, 0.6));
     }
   };
 })();
