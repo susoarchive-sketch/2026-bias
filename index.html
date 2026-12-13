@@ -335,7 +335,13 @@ const CUES = (() => {
     ...[4.95, 8.65, 12.35, 17.05, 20.75].map(t => [t, () => SFX.swish(0.12)]),
     [6.55, () => SFX.sparkle(1318.5, 0.2)],             // SOTY!!!
     [23.05, () => SFX.pop(0.4, 0.8)]                    // covers fold back
-  ], book7: [[2.9, () => SFX.tick(0.3, 1700)]] };
+  ], book7: [
+    [2.9, () => SFX.tick(0.3, 1700)],                                   // the tap
+    [2.92, () => SFX.unfold(1.75, 0.11)],                                // the pages spill down and open
+    ...[3.1, 3.4, 3.75, 4.15].map((t, i) => [t, () => SFX.tick(0.16, [1318.51, 1108.73, 987.77, 880][i])]), // page flicks
+    [3.47, () => SFX.unfold(1.0, 0.12, false)],                          // the band rolls out from the right
+    [4.47, () => { SFX.tok(1108.73, 0.32); setTimeout(() => SFX.tok(1479.98, 0.28), 90); }] // and settles
+  ] };
   // PEOPLE: every moment a cell changes colour → one blip (0.1 s buckets), louder when many change together
   const buckets = new Map();
   const walk = n => {
@@ -348,6 +354,9 @@ const CUES = (() => {
   if (D.screens.people) D.screens.people.tree.forEach(walk);
   const big = Math.max(1, ...buckets.values());
   C.people = [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([t, n]) => [t, n >= big * 0.8 && n > 20 ? () => SFX.sparkle(880, 0.2) : () => SFX.blip(PENTA[Math.floor(Math.random() * PENTA.length)] / 2, Math.min(0.16, 0.05 + n * 0.006))]);
+  // the wink at the end: eye closes, then the star twinkles
+  C.people.push([7.78, () => SFX.tick(0.25, 1320)], [8.12, () => SFX.wink(0.32)]);
+  C.people.sort((a, b) => a[0] - b[0]);
   return C;
 })();
 let cuePrev = { key: null, t: 0 };
@@ -469,18 +478,21 @@ const T_FROM = 2.0, T_END = 4.2;
 const intro = { st: 'cover', t: T_FROM, last: 0 };
 function introReset() { intro.st = 'cover'; intro.t = T_FROM; intro.last = 0; }
 function introGo(dir) {
-  if (write.at === null) startWrite();
+  if (write.at === null) startWrite(true);
   if (dir > 0 && (intro.st === 'cover' || intro.st === 'rev')) intro.st = 'fwd';
   if (dir < 0 && (intro.st === 'cat' || intro.st === 'fwd')) intro.st = 'rev';
 }
 
 /* ---------- sound: synthesized in the browser (no files) ---------- */
 const SFX = (() => {
-  let ctx = null, out = null; const on = true;
+  let ctx = null, out = null, echo = null; const on = true;
   const ac = () => {
     if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C();
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-      out = ctx.createGain(); out.gain.value = 0.9; out.connect(comp).connect(ctx.destination); }
+      out = ctx.createGain(); out.gain.value = 0.9; out.connect(comp).connect(ctx.destination);
+      // soft echo shared by the interaction sounds, like the music's
+      echo = ctx.createDelay(1); echo.delayTime.value = 0.36; const efb = ctx.createGain(); efb.gain.value = 0.32; const ew = ctx.createGain(); ew.gain.value = 0.45;
+      echo.connect(efb).connect(echo); echo.connect(ew).connect(out); }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   };
@@ -494,6 +506,16 @@ const SFX = (() => {
     src.buffer = n; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
     src.connect(f).connect(g).connect(out); src.start(t);
   };
+
+  // one music-box tine: sine with a faint bell partial, soft attack, ringing decay, sent to the echo
+  const tine = (c, t, freq, vol, dec = 0.55, send = 0.5) => {
+    const g = c.createGain(); env(g, t, vol, 0.006, dec);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = freq; o.connect(g);
+    const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'sine'; o2.frequency.value = freq * 3.01; g2.gain.value = 0.12; o2.connect(g2).connect(g);
+    g.connect(out); if (echo && send) { const sg = c.createGain(); sg.gain.value = send; g.connect(sg).connect(echo); }
+    o.start(t); o2.start(t); o.stop(t + dec + 0.1); o2.stop(t + dec + 0.1);
+  };
+  const KEY = [440, 493.88, 554.37, 659.26, 739.99, 880, 987.77, 1108.73, 1318.51, 1479.98, 1760, 1975.53, 2217.46]; // A major pentatonic, same as the music
   const env = (g, t, peak, a, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   // ---- ambience: a soft dreamy pad with music-box sparkles, made live (loops forever, never repeats exactly) ----
   let amb = null;
@@ -501,7 +523,7 @@ const SFX = (() => {
   const CHORDS = [[57, 61, 64, 68], [54, 57, 61, 64], [50, 54, 57, 61], [52, 56, 59, 64]]; // Amaj7 · F#m7 · Dmaj7 · E
   const SPARK = [81, 83, 85, 88, 90, 93, 95, 97];
   function startAmb() {
-    const c = ac(); if (!c || amb) return; if (c.state !== 'running') { c.resume().then(() => { if (c.state === 'running' && !amb) { startAmb(); setLevel(pendingLevel, 2.5); } }); return; }
+    const c = ac(); if (!c || amb) return; if (c.state !== 'running') { c.resume().then(() => { if (c.state === 'running' && !amb) { startAmb(); setLevel(pendingLevel, 1.6); } }); return; }
     const bus = c.createGain(); bus.gain.value = 0.0001; bus.connect(out);
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 850; lp.Q.value = 0.6; lp.connect(bus);
     const lfo = c.createOscillator(), lfoG = c.createGain(); lfo.frequency.value = 0.07; lfoG.gain.value = 300; lfo.connect(lfoG).connect(lp.frequency); lfo.start();
@@ -532,32 +554,38 @@ const SFX = (() => {
       }
     };
     amb.timer = setInterval(tick, 150); tick();
-    setLevel(amb.level0 ?? 1, 2.5);
+    setLevel(amb.level0 ?? 1, 1.6);
   }
   function setLevel(x, sec = 0.8) {
     if (!amb) { pendingLevel = x; return; }
     const c = ctx, g = amb.bus.gain; g.cancelScheduledValues(c.currentTime); g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime); g.exponentialRampToValueAtTime(Math.max(0.0001, x), c.currentTime + sec);
   }
   let pendingLevel = 1;
-  addEventListener('pointerup', () => { if (!amb) { startAmb(); if (amb) setLevel(pendingLevel, 2.5); } }, { passive: true });
-  addEventListener('keydown', () => { if (!amb) { startAmb(); if (amb) setLevel(pendingLevel, 2.5); } });
+  addEventListener('pointerup', () => { if (!amb) { startAmb(); if (amb) setLevel(pendingLevel, 1.6); } }, { passive: true });
+  addEventListener('keydown', () => { if (!amb) { startAmb(); if (amb) setLevel(pendingLevel, 1.6); } });
   document.addEventListener('visibilitychange', () => { if (!ctx) return; document.visibilityState === 'hidden' ? ctx.suspend() : ctx.resume(); });
   return {
     ambLevel(x) { setLevel(x); },
     // marker on paper: band-passed noise with a rough texture, only while the pen is down
-    scribble(segs, vol = 0.5) {
+    scribble(segs, vol = 0.2) {
       const c = ac(); if (!c || !on) return; if (c.state !== 'running') { const at = performance.now(); c.resume().then(() => { const late = (performance.now() - at) / 1000; if (c.state === 'running' && late < 0.4) this.scribble(segs.map(([a, b]) => [Math.max(0, a - late), Math.max(0.01, b - late)]), vol); }); return; } const t0 = c.currentTime + 0.02;
-      const end = segs[segs.length - 1][1] + 0.1, n = c.createBuffer(1, Math.ceil(c.sampleRate * end), c.sampleRate), d = n.getChannelData(0);
-      let lp = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; lp = lp * 0.6 + w * 0.4; d[i] = lp * (0.55 + 0.45 * Math.abs(Math.sin(i / c.sampleRate * 2 * Math.PI * 23))) * (Math.random() < 0.003 ? 2.2 : 1); }
+      // pencil-on-paper: tiny scratchy grains (not a hiss), high and light
+      const sr = c.sampleRate, end = segs[segs.length - 1][1] + 0.1, n = c.createBuffer(1, Math.ceil(sr * end), sr), d = n.getChannelData(0);
+      let i = 0;
+      while (i < d.length) {
+        const len = Math.floor(sr * (0.004 + Math.random() * 0.012)), amp = 0.25 + Math.random() * 0.75, gap = Math.floor(sr * Math.random() * 0.01);
+        for (let j = 0; j < len && i + j < d.length; j++) { const e = Math.sin(Math.PI * j / len); d[i + j] = (Math.random() * 2 - 1) * amp * e; }
+        i += len + gap;
+      }
       const src = c.createBufferSource(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
-      src.buffer = n; bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8; hp.type = 'highpass'; hp.frequency.value = 900;
+      src.buffer = n; bp.type = 'bandpass'; bp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 2200;
       g.gain.setValueAtTime(0.0001, t0);
-      for (const [a, b] of segs) { g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(vol, t0 + a + 0.02); g.gain.setValueAtTime(vol * 0.85, t0 + Math.max(a + 0.03, b - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + b); }
+      for (const [a, b] of segs) { g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(vol, t0 + a + 0.03); g.gain.setValueAtTime(vol * 0.8, t0 + Math.max(a + 0.04, b - 0.04)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + b); }
+      bp.frequency.setValueAtTime(4200, t0); for (const [a, b] of segs) { bp.frequency.setValueAtTime(3800 + Math.random() * 500, t0 + a); bp.frequency.linearRampToValueAtTime(4800 + Math.random() * 800, t0 + b); }
       src.connect(bp).connect(hp).connect(g).connect(out); src.start(t0); src.stop(t0 + end);
-      bp.frequency.setValueAtTime(2200, t0); for (const [a, b] of segs) { bp.frequency.setValueAtTime(2000 + Math.random() * 500, t0 + a); bp.frequency.linearRampToValueAtTime(2700 + Math.random() * 700, t0 + b); }
     },
     // the album covers spreading out from the ring into the cross: an airy rising sweep that lands
-    spread(dur = 0.8, vol = 0.3) {
+    spread(dur = 0.8, vol = 0.18) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
       const n = c.createBuffer(1, Math.ceil(c.sampleRate * (dur + 0.2)), c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = n; f.type = 'bandpass'; f.Q.value = 2.5;
@@ -567,55 +595,65 @@ const SFX = (() => {
       const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(990, t + dur);
       og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(vol * 0.35, t + dur * 0.8); og.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
       o.connect(og).connect(out); o.start(t); o.stop(t + dur + 0.15);
-      setTimeout(() => this.tok(1318.51, vol), dur * 1000);
+      setTimeout(() => { this.tok(1108.73, 0.4); setTimeout(() => this.tok(1318.51, 0.35), 90); }, dur * 1000);
     },
-    // 8-bit blip for PEOPLE's colour shuffles
+    // PEOPLE's colour shuffles: very small music-box notes
     blip(freq, vol = 0.12) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'square'; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = 3200;
-      env(g, t, vol, 0.002, 0.05); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 0.08);
+      const q = KEY.reduce((a, b) => Math.abs(b - freq * 2) < Math.abs(a - freq * 2) ? b : a);
+      tine(c, t, q, vol * 0.9, 0.28, 0.35);
     },
     // a tiny rising sparkle (SOTY!!!, colours settling)
     sparkle(base = 1318.5, vol = 0.22) { [1, 1.26, 1.5, 2].forEach((k, i) => setTimeout(() => this.tok(base * k, vol * (1 - i * 0.15)), i * 55)); },
-    // '톡': a small round drop landing — pitch falls into the note, soft click on top
+    // '톡': a music-box note
     tok(freq, vol = 0.42) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
-      o.frequency.setValueAtTime(freq * 1.6, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.025);
-      env(g, t, vol, 0.004, 0.17); o.connect(g).connect(out); o.start(t); o.stop(t + 0.22);
-      const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'triangle'; o2.frequency.value = freq / 2;
-      env(g2, t, vol * 0.35, 0.003, 0.08); o2.connect(g2).connect(out); o2.start(t); o2.stop(t + 0.12);
-      noise(c, t, 0.012, vol * 0.25, 4000);
+      tine(c, t, freq, vol * 0.75, 0.6);
     },
-    // small dry click for minor taps (back, cover)
+    // a tiny glassy tick, in key
     tick(vol = 0.3, f = 2200) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.03);
-      env(g, t, vol, 0.002, 0.045); o.connect(g).connect(out); o.start(t); o.stop(t + 0.07);
-      noise(c, t, 0.008, vol * 0.5, 5000);
+      const q = KEY.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a);
+      tine(c, t, q, vol * 0.45, 0.14, 0.25);
     },
     // paper swish for dragging the book desk
-    swish(vol = 0.22) {
+    swish(vol = 0.1) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
       const n = c.createBuffer(1, Math.ceil(c.sampleRate * 0.22), c.sampleRate), d = n.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-      src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(4200, t + 0.2);
+      src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(1200, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.2);
       env(g, t, vol, 0.05, 0.16); src.connect(f).connect(g).connect(out); src.start(t);
     },
-    // dull 'duk' for a cover that has no story yet
+    // a soft low note for a cover that has no story yet
     duk(vol = 0.45) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.08);
-      env(g, t, vol, 0.004, 0.12); o.connect(g).connect(out); o.start(t); o.stop(t + 0.16);
+      tine(c, t, 220, vol * 0.7, 0.35, 0.2); tine(c, t + 0.09, 207.65, vol * 0.45, 0.35, 0.2);
     },
-    // '뽁': a bubble pop — fast upward sweep with a pop of air (k shifts the pitch; k < 1 sweeps down)
+    // '뽁' → a two-note chime: up for opening/going in, down for closing/going back
     pop(vol = 0.55, k = 1) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
-      if (k >= 1) { o.frequency.setValueAtTime(320 * k, t); o.frequency.exponentialRampToValueAtTime(1250 * k, t + 0.055); } else { o.frequency.setValueAtTime(1100 * k, t); o.frequency.exponentialRampToValueAtTime(300 * k, t + 0.07); }
-      env(g, t, vol, 0.006, 0.11); o.connect(g).connect(out); o.start(t); o.stop(t + 0.16);
-      noise(c, t, 0.02, vol * 0.3, 2500);
+      const base = k >= 1 ? (k > 1.1 ? 1108.73 : 880) : (k < 0.85 ? 659.26 : 739.99);
+      const pair = k >= 1 ? [base, base * 1.5] : [base * 1.5, base];
+      tine(c, t, pair[0], vol * 0.55, 0.45); tine(c, t + 0.075, pair[1], vol * 0.5, 0.7);
+    },
+    // paper unfolding: a fluttering, airy rustle that opens up over 'dur' seconds
+    unfold(dur = 1, vol = 0.12, up = true) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005, sr = c.sampleRate;
+      const n = c.createBuffer(1, Math.ceil(sr * (dur + 0.3)), sr), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) { const x = i / sr; d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.sin(2 * Math.PI * (11 + 6 * x / dur) * x)); }
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.8;
+      f.frequency.setValueAtTime(up ? 900 : 2600, t); f.frequency.exponentialRampToValueAtTime(up ? 2600 : 900, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.setValueAtTime(vol, t + dur * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
+      src.connect(f).connect(g).connect(out); if (echo) { const sg = c.createGain(); sg.gain.value = 0.3; g.connect(sg).connect(echo); }
+      src.start(t); src.stop(t + dur + 0.3);
+    },
+    // wink: a quick bright twinkle
+    wink(vol = 0.3) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      [1760, 2217.46, 2637.02, 3520].forEach((f, i) => tine(c, t + i * 0.035, f, vol * (1 - i * 0.12), 0.35 + i * 0.1, 0.6));
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(5200, t + 0.12);
+      env(g, t, vol * 0.25, 0.01, 0.14); o.connect(g).connect(out); o.start(t); o.stop(t + 0.2);
     }
   };
 })();
@@ -625,9 +663,10 @@ const DOT_LANDS = [[2.7, 880], [2.9, 1108.73], [3.1, 1318.51], [3.3, 1760]];
 const WRITE_IDS = new Set(['194:8011', '194:8012', '194:8013']);
 const WRITE_SEGS = [[0.05, 0.304], [0.314, 0.671], [0.696, 0.945], [0.955, 1.132], [1.151, 1.389], [1.411, 1.45]];
 const write = { at: null };
-function startWrite() { if (write.at !== null) return; write.at = performance.now(); SFX.scribble(WRITE_SEGS); }
+const WRITE_DELAY = 1100; // ms: the music comes in first, then the pen
+function startWrite(now) { if (write.at !== null) return; const d = now ? 0 : WRITE_DELAY; write.at = performance.now() + d; setTimeout(() => SFX.scribble(WRITE_SEGS), d); }
 function introTick(scr, raw) {
-  scr.tWrite = write.at === null ? 0 : Math.min(2, (performance.now() - write.at) / 1000);
+  scr.tWrite = write.at === null ? 0 : Math.max(0, Math.min(2, (performance.now() - write.at) / 1000));
   const now = performance.now(), dt = intro.last ? Math.min(0.05, (now - intro.last) / 1000) : 0; intro.last = now;
   if (intro.st === 'fwd') { const p0 = intro.t; intro.t += dt; if (intro.t >= T_END) { intro.t = T_END; intro.st = 'cat'; } for (const [L, f] of DOT_LANDS) if (p0 < L && intro.t >= L) SFX.tok(f); }
   if (intro.st === 'rev') { const p0 = intro.t; intro.t -= dt * 1.4; if (intro.t <= T_FROM) { intro.t = T_FROM; intro.st = 'cover'; } for (const [L, f] of DOT_LANDS) if (p0 >= L && intro.t < L) SFX.tok(f * 0.75, 0.25); }
