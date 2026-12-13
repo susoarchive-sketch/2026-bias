@@ -372,12 +372,12 @@ function runCues(key, t) {
 
 /* ---------- MUSIC version: each album plays its song's preview (Apple Music's official 30-second previews) ---------- */
 const MUSIC = !!window.__BIAS_MUSIC__;
-const SONGS = [ // in the order the albums appear
-  { q: ['Snow Strippers Know My Name', 'Know My Name Snow Strippers'], must: 'know my name' },
-  { q: ['100 gecs Doritos & Fritos', 'Doritos Fritos 100 gecs'], must: 'doritos' },
-  { q: ['Jockstrap Acid', 'Acid Jockstrap'], must: 'acid' },
-  { q: ['Perfect Pinterest Garden Ninajirachi underscores', 'Porter Robinson Perfect Pinterest Garden'], must: 'pinterest' },
-  { q: ['Cobrah Only Fire Sweat It Out', 'SWEAT IT OUT Cobrah'], must: 'sweat it out' }
+const SONGS = [ // in the order the albums appear; the last queries are artist-only (the whole catalogue, then matched by title)
+  { q: ['Snow Strippers Know My Name', 'Know My Name Snow Strippers', 'Snow Strippers'], must: 'know my name' },
+  { q: ['100 gecs Doritos Fritos', 'Doritos Fritos', '100 gecs'], must: 'doritos' },
+  { q: ['Jockstrap Acid', 'Acid Jockstrap', 'Jockstrap'], must: 'acid' },
+  { q: ['Perfect Pinterest Garden Ninajirachi underscores', 'Porter Robinson Perfect Pinterest Garden', 'Perfect Pinterest Garden'], must: 'pinterest' },
+  { q: ['Cobrah Sweat It Out', 'SWEAT IT OUT TEQUILA Remix', 'Cobrah'], must: 'sweat it out' }
 ];
 const music = { el: null, idx: -1, urls: [], want: -1, bufs: [], src: null, gain: null, chip: null };
 function silentWav() { // a 0.1 s silent WAV, made on the spot
@@ -390,7 +390,7 @@ if (MUSIC) {
   music.el = new Audio(); music.el.loop = true; music.el.preload = 'auto'; music.el.playsInline = true; music.el.setAttribute('playsinline', '');
   addEventListener('pointerup', function prime() { removeEventListener('pointerup', prime); const a = music.el; a.src = silentWav(); a.play().then(() => a.pause()).catch(() => {}); }, { passive: true });
   // find each preview: several stores and spellings, JSONP straight from the page
-  const STORES = ['KR', 'US', 'GB', 'JP'];
+  const STORES = ['US', 'KR', 'GB'];
   SONGS.forEach((song, i) => {
     const tries = []; for (const q of song.q) for (const c of STORES) tries.push([q, c]);
     let n = 0;
@@ -401,7 +401,7 @@ if (MUSIC) {
       window[cb] = res => { if (done) return; done = true; delete window[cb]; sc.remove();
         const hit = (res.results || []).find(r => r.previewUrl && (r.trackName || '').toLowerCase().includes(song.must));
         if (hit) { music.urls[i] = hit.previewUrl; preload(i); if (music.want === i) playSong(i); } else ask(); };
-      sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(t[0])}&entity=song&limit=15&country=${t[1]}&callback=${cb}`;
+      sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(t[0])}&media=music&entity=song&limit=200&explicit=Yes&country=${t[1]}&callback=${cb}`;
       sc.onerror = fail; setTimeout(fail, 6000); document.head.appendChild(sc);
     };
     ask();
@@ -413,7 +413,7 @@ function preload(i) {
   fetch(music.urls[i]).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
     .then(ab => { const g = SFX.graph(); if (!g) throw 0; return new Promise((res, rej) => g.c.decodeAudioData(ab, res, rej)); })
     .then(buf => { music.bufs[i] = buf; if (music.want === i && music.idx !== i) playSong(i); })
-    .catch(() => { music.bufs[i] = false; });
+    .catch(() => { music.bufs[i] = false; if (music.want === i && music.idx !== i) playSong(i); });
 }
 function stopAll() {
   if (music.src) { try { const g = SFX.graph(); music.gain.gain.setTargetAtTime(0, g.c.currentTime, 0.15); music.src.stop(g.c.currentTime + 0.6); } catch (e) {} music.src = null; }
@@ -455,6 +455,7 @@ function frame(now) {
     const raw = manualT !== null ? manualT : (now - start) / 1000;
     if (cur.key === 'main') { introTick(cur, raw); }
     else if (cur.key === 'album' && album.mode === 'ring') cur.apply(RING_T);
+    else if (MUSIC && cur.key === 'album' && album.mode === 'play' && (now - start) / 1000 >= RING_T) { album.mode = 'ring'; cur.apply(RING_T); } // music version: wait in the ring for a cover to be chosen
     else if (cur.key === 'album' && album.mode === 'hold') { albumTick(); cur.apply(album.t); }
     else { const st = screenTime(cur.key, Math.max(0, raw)); if (cur.key !== 'album' || album.mode === 'play') runCues(cur.key, st); else cuePrev.key = null; cur.apply(st); }
   }
