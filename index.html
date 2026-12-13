@@ -312,7 +312,7 @@ function show(key, fade = 0.5) {
     setTimeout(() => { if (prev !== cur && prev.root.parentNode) { prev.root.remove(); prev.root.style.opacity = 1; prev.root.style.transition = 'none'; } }, fade * 1000 + 80);
   }
   if (fade) { next.root.style.transition = `opacity ${fade * 0.6}s ease-out ${fade * 0.4}s`; next.root.style.opacity = 1; }
-  cur = next; if (next.peopleReset) next.peopleReset(); if (document.body.classList.contains('phone')) fit(); start = performance.now() + (fade ? fade * 400 : 0) - (START_AT[key] || 0) * 1000;
+  cur = next; if (next.peopleReset) next.peopleReset(); if (next.filmsReset) next.filmsReset(); if (document.body.classList.contains('phone')) fit(); start = performance.now() + (fade ? fade * 400 : 0) - (START_AT[key] || 0) * 1000;
 }
 const START_AT = { book7: 1.45 };
 function goHome() { show.home = true; show('main'); }
@@ -478,6 +478,44 @@ function hookPeople(scr) {
   }));
   // fresh cells every time the screen is opened
   scr.peopleReset = () => { for (const e of all) { e.style.scale = ''; if (e.style.mixBlendMode) e.style.opacity = '0'; } };
+}
+/* ---------- FILMS: tap a photo on the cylinder and just that photo comes forward, big; tap again to send it back ---------- */
+function hookFilms(scr) {
+  const root = scr.root;
+  const box = mk('div', 'lightbox'); box.style.cssText = 'position:absolute;inset:0;z-index:70;display:none;background:rgba(255,255,255,0);transition:background-color .35s ease';
+  const big = mk('img'); big.draggable = false; big.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:0 18px 40px rgba(0,0,0,.18);transition:transform .5s cubic-bezier(.22,1,.36,1)';
+  box.appendChild(big); root.appendChild(box);
+  const k = () => root.getBoundingClientRect().width / W;
+  let from = null, open = false;
+  const photos = () => [...root.querySelectorAll('img')].filter(i => i.closest('[style*="preserve-3d"]'));
+  const pick = (cx, cy) => {
+    let best = null, bw = 0;
+    for (const im of photos()) { const face = im.parentNode; if (parseFloat(getComputedStyle(face).opacity) < 0.3) continue;
+      const r = im.getBoundingClientRect(); if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) continue;
+      if (r.width > bw) { bw = r.width; best = { im, r }; } }
+    return best;
+  };
+  const toLocal = r => { const R = root.getBoundingClientRect(), s = k(); return [(r.left - R.left) / s, (r.top - R.top) / s, r.width / s, r.height / s]; };
+  const show = hit => {
+    from = toLocal(hit.r); big.src = hit.im.src; const w = 360, h = w * 150 / 250, x = (W - w) / 2, y = 330 - h / 2 + 15;
+    big.style.width = w + 'px'; big.style.height = h + 'px'; big.style.transition = 'none';
+    big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`;
+    box.style.display = 'block'; void big.offsetWidth; big.style.transition = ''; box.style.backgroundColor = 'rgba(255,255,255,.82)';
+    big.style.transform = `translate(${x}px,${y}px) scale(1)`; open = true; SFX.pop(0.5, 1.15);
+  };
+  const hide = () => {
+    if (!open) return; open = false; const w = parseFloat(big.style.width), h = parseFloat(big.style.height);
+    big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`; box.style.backgroundColor = 'rgba(255,255,255,0)';
+    SFX.pop(0.45, 0.8); setTimeout(() => { if (!open) box.style.display = 'none'; }, 480);
+  };
+  let d = null;
+  root.addEventListener('pointerdown', e => { if (cur !== scr || e.target.closest('.backchip,.back')) return; d = { x: e.clientX, y: e.clientY }; });
+  root.addEventListener('pointerup', e => {
+    if (!d || cur !== scr) return; const tap = Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8; d = null; if (!tap) return;
+    if (open) { hide(); return; }
+    const hit = pick(e.clientX, e.clientY); if (hit) show(hit);
+  });
+  scr.filmsReset = () => { open = false; box.style.display = 'none'; box.style.backgroundColor = 'rgba(255,255,255,0)'; };
 }
 function hookZoom(scr) {
   const root = scr.root, layer = mk('div', 'pan'); layer.style.cssText = 'position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0';
@@ -948,6 +986,7 @@ hookAlbum(S('album'));
 hookMain(S('main'));
 hookBooks(S('books'));
 hookPeople(S('people'));
+hookFilms(S('films'));
 hookZoom(S('book7'));
 
 let stageBox = [0, 0];
