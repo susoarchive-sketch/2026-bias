@@ -245,7 +245,7 @@ class Screen {
       if (ry) tf += `rotateY(${ry}deg) `;
       if (sx !== 1 || sy !== 1) { if (sx !== sy && n.r) tf += `rotate(${-n.r}deg) scale(${sx},${sy}) rotate(${n.r}deg) `; else tf += `scale(${sx},${sy}) `; }
       if (a.baseTf) tf += a.baseTf;
-      a.el.style.transform = tf; if (!a.wc) { if (a.el.style.transformStyle !== 'preserve-3d') a.el.style.willChange = 'transform'; a.wc = 1; }
+      a.el.style.transform = tf; if (!a.wc) { if (a.el.style.transformStyle !== 'preserve-3d' && this.key !== 'album') a.el.style.willChange = 'transform'; a.wc = 1; }
       if (tr.OPACITY) a.el.style.opacity = sample(tr.OPACITY, t);
       if (tr.WIDTH) a.el.style.width = sample(tr.WIDTH, t) + 'px';
       if (tr.HEIGHT) a.el.style.height = sample(tr.HEIGHT, t) + 'px';
@@ -273,9 +273,9 @@ const EDGE = { main: ['#fcff02', '#fffffe'], hub: ['#fcff02', '#fffffe'], album:
 function edgeColor(key) {
   const [t, b] = EDGE[key] || ['#ffffff', '#ffffff'];
   // the strip under the status bar / Dynamic Island takes the screen's top colour, the bottom strip its bottom colour
-  document.documentElement.style.backgroundColor = t;
-  if (document.body.classList.contains('phone')) document.body.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%)`;
-  else document.body.style.background = '';
+  document.documentElement.style.backgroundColor = b;
+  if (document.body.classList.contains('phone')) { document.body.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%)`; document.body.style.minHeight = '100lvh'; }
+  else { document.body.style.background = ''; document.body.style.minHeight = ''; }
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t);
 }
 function show(key, fade = 0.5) {
@@ -605,7 +605,7 @@ function tagHover(el, key, ok, scr) {
   scr.anims = scr.anims.filter(an => !an.dead);
   let busy = false;
   el.addEventListener('pointerenter', () => { if (!ok()) return; el.hoverStart = performance.now(); const p = pointer(scr); p && p.to(el); });
-  el.addEventListener('pointerleave', () => { el.hoverStart = null; const p = pointer(scr); p && p.home(); });
+  el.addEventListener('pointerleave', () => { el.hoverStart = null; });
   el.addEventListener('click', e => {
     e.stopPropagation(); if (!ok() || busy) return; busy = true;
     const p = pointer(scr); if (p) p.hide();
@@ -634,16 +634,18 @@ hookMain(S('main'));
 hookBooks(S('books'));
 hookZoom(S('book7'));
 
+const lvhProbe = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none'; document.documentElement.appendChild(d); return d; })();
 function fit() {
-  const vv = window.visualViewport, vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight;
+  const vw = document.documentElement.clientWidth || innerWidth;
+  const vh = Math.max(innerHeight, lvhProbe.offsetHeight || 0); // large viewport: reaches behind Safari's toolbars
   const phone = vw < 500 || (matchMedia('(pointer:coarse)').matches && vw < vh);
   document.body.classList.toggle('phone', phone); if (cur) edgeColor(cur.key);
-  if (!phone) { const s = Math.min(vw / W, vh / H); app.style.transform = `translate(-50%,-50%) scale(${s})`; return; }
-  // phone: fill the width edge to edge; extra height is trimmed from the mock status bar first, then the bottom
+  if (!phone) { app.style.left = app.style.top = app.style.transformOrigin = ''; const s = Math.min(vw / W, innerHeight / H); app.style.transform = `translate(-50%,-50%) scale(${s})`; return; }
+  // phone: fill the width edge to edge, pinned to the top; extra height is trimmed from the mock status bar first, then the bottom
   const s = vw / W, excess = H * s - vh;
-  const top = excess > 0 ? Math.min(excess, 50 * s) : excess / 2;
-  const off = H * s / 2 - top - vh / 2;
-  app.style.transform = `translate(-50%,-50%) translateY(${off}px) scale(${s})`;
+  const top = excess > 0 ? Math.min(excess, 50 * s) : 0;
+  app.style.left = '0'; app.style.top = '0'; app.style.transformOrigin = '0 0';
+  app.style.transform = `translate(0px,${-top}px) scale(${s})`;
 }
 addEventListener('resize', fit); window.visualViewport && visualViewport.addEventListener('resize', fit); fit();
 show('main', 0);
