@@ -623,7 +623,7 @@ function hookTabs(scr) {
   if (['album', 'films', 'people', 'book', 'books', 'book7'].includes(scr.key)) {
     const backTo = () => (scr.key === 'book7' ? show('books') : goHome());
     const back = mk('div', 'back'); back.title = 'back'; back.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(back);
-    const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 112.16, films: 113.32, people: 145.52, books: 122.4, book7: 112.16 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
+    const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 112.16, films: 113.32, people: 118.53, books: 122.4, book7: 129.53 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
     chip.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(chip);
     const lab = scr.byId[BACK_IDS[scr.key]]; if (lab) { lab.classList.add('hit'); lab.addEventListener('click', e => { e.stopPropagation(); backTo(); }); }
   }
