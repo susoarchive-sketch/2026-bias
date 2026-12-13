@@ -686,6 +686,7 @@ const WRITE_DELAY = 1100; // ms: the music comes in first, then the pen
 function startWrite(now) { if (write.at !== null) return; const d = now ? 0 : WRITE_DELAY; write.at = performance.now() + d; setTimeout(() => SFX.scribble(WRITE_SEGS), d); }
 function introTick(scr, raw) {
   scr.tWrite = write.at === null ? 0 : Math.max(0, Math.min(2, (performance.now() - write.at) / 1000));
+  { const g = scr.byId['194:8011']; if (g) g.style.visibility = scr.tWrite > 0.06 ? '' : 'hidden'; } // not even the pen's first dot before it writes
   const now = performance.now(), dt = intro.last ? Math.min(0.05, (now - intro.last) / 1000) : 0; intro.last = now;
   if (intro.st === 'fwd') { const p0 = intro.t; intro.t += dt; if (intro.t >= T_END) { intro.t = T_END; intro.st = 'cat'; } for (const [L, f] of DOT_LANDS) if (p0 < L && intro.t >= L) SFX.tok(f); }
   if (intro.st === 'rev') { const p0 = intro.t; intro.t -= dt * 1.4; if (intro.t <= T_FROM) { intro.t = T_FROM; intro.st = 'cover'; } for (const [L, f] of DOT_LANDS) if (p0 >= L && intro.t < L) SFX.tok(f * 0.75, 0.25); }
