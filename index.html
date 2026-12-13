@@ -366,7 +366,7 @@ function hookBooks(scr) {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const [mx, my] = local((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zoomAt(mx, my, pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d); return; }
     const d = P.down; if (!d) return; const k = sc();
-    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) d.moved = true;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) { d.moved = true; SFX.swish(); }
     if (!d.moved) return;
     const L = lim();
     P.x = rubber(d.px + (e.clientX - d.x) / k, L.minX, L.maxX); P.y = rubber(d.py + (e.clientY - d.y) / k, L.minY, L.maxY);
@@ -421,6 +421,7 @@ function hookZoom(scr) {
   scr.zoomReset = () => { Z.s = 1; Z.x = Z.y = 0; draw(); };
 }
 function openBook7(books) {
+  SFX.pop(0.5, 0.9);
   // the detail opens on the very same desk, so glide the desk back home first and switch without a cross-fade
   show('book7', 0.45); // the desk stays exactly where it is and fades out; the detail starts on its clean white page
 }
@@ -467,11 +468,33 @@ const SFX = (() => {
       env(g2, t, vol * 0.35, 0.003, 0.08); o2.connect(g2).connect(out); o2.start(t); o2.stop(t + 0.12);
       noise(c, t, 0.012, vol * 0.25, 4000);
     },
-    // '뽁': a bubble pop — fast upward sweep with a pop of air
-    pop(vol = 0.55) {
+    // small dry click for minor taps (back, cover)
+    tick(vol = 0.3, f = 2200) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.03);
+      env(g, t, vol, 0.002, 0.045); o.connect(g).connect(out); o.start(t); o.stop(t + 0.07);
+      noise(c, t, 0.008, vol * 0.5, 5000);
+    },
+    // paper swish for dragging the book desk
+    swish(vol = 0.22) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const n = c.createBuffer(1, Math.ceil(c.sampleRate * 0.22), c.sampleRate), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(4200, t + 0.2);
+      env(g, t, vol, 0.05, 0.16); src.connect(f).connect(g).connect(out); src.start(t);
+    },
+    // dull 'duk' for a cover that has no story yet
+    duk(vol = 0.45) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.08);
+      env(g, t, vol, 0.004, 0.12); o.connect(g).connect(out); o.start(t); o.stop(t + 0.16);
+    },
+    // '뽁': a bubble pop — fast upward sweep with a pop of air (k shifts the pitch; k < 1 sweeps down)
+    pop(vol = 0.55, k = 1) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
       const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
-      o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(1250, t + 0.055);
+      if (k >= 1) { o.frequency.setValueAtTime(320 * k, t); o.frequency.exponentialRampToValueAtTime(1250 * k, t + 0.055); } else { o.frequency.setValueAtTime(1100 * k, t); o.frequency.exponentialRampToValueAtTime(300 * k, t + 0.07); }
       env(g, t, vol, 0.006, 0.11); o.connect(g).connect(out); o.start(t); o.stop(t + 0.16);
       noise(c, t, 0.02, vol * 0.3, 2500);
     }
@@ -482,7 +505,7 @@ const DOT_LANDS = [[2.7, 880], [2.9, 1108.73], [3.1, 1318.51], [3.3, 1760]];
 function introTick(scr, raw) {
   const now = performance.now(), dt = intro.last ? Math.min(0.05, (now - intro.last) / 1000) : 0; intro.last = now;
   if (intro.st === 'fwd') { const p0 = intro.t; intro.t += dt; if (intro.t >= T_END) { intro.t = T_END; intro.st = 'cat'; } for (const [L, f] of DOT_LANDS) if (p0 < L && intro.t >= L) SFX.tok(f); }
-  if (intro.st === 'rev') { intro.t -= dt * 1.4; if (intro.t <= T_FROM) { intro.t = T_FROM; intro.st = 'cover'; } }
+  if (intro.st === 'rev') { const p0 = intro.t; intro.t -= dt * 1.4; if (intro.t <= T_FROM) { intro.t = T_FROM; intro.st = 'cover'; } for (const [L, f] of DOT_LANDS) if (p0 >= L && intro.t < L) SFX.tok(f * 0.75, 0.25); }
   scr.tReal = raw <= 8 ? raw : 1.5 + ((raw - 1.5) % 6.5);
   const t = intro.st === 'cover' ? Math.min(raw, T_FROM) : intro.t;
   scr.apply(t);
@@ -503,7 +526,7 @@ function hookMain(scr) {
   scr.root.addEventListener('pointerdown', e => { if (e.target.closest('.hit')) return; d = { x: e.clientX, y: e.clientY }; });
   scr.root.addEventListener('pointerup', e => {
     if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d = null;
-    if (Math.hypot(dx, dy) < 8) { if (intro.st === 'cover') introGo(1); return; } // tap
+    if (Math.hypot(dx, dy) < 8) { if (intro.st === 'cover') { SFX.tick(0.25, 1600); introGo(1); } return; } // tap
     if (dy < -40) introGo(1); else if (dy > 40) introGo(-1); // swipe up / down
   });
   scr.root.addEventListener('pointercancel', () => { d = null; });
@@ -537,10 +560,11 @@ function calibrate(scr) { // which ring cover is the big one at each album
   scr.apply(keep); return R.coverOf;
 }
 function hint() {}
-function setRot(scr, deg) { const R = albumParts(scr); album.rot = deg; if (!R.ring) return; R.ring.style.rotate = `${deg}deg`; for (const k of R.kids) k.style.rotate = `${-deg}deg`; }
+function setRot(scr, deg) { const R = albumParts(scr); const step = Math.floor(deg / 45); if (album.mode === 'ring' && album.step !== undefined && step !== album.step) SFX.tick(0.16, 1500); album.step = step; album.rot = deg; if (!R.ring) return; R.ring.style.rotate = `${deg}deg`; for (const k of R.kids) k.style.rotate = `${-deg}deg`; }
 function tween(scr, ms) { scr.root.classList.add('tween'); clearTimeout(scr.tw); scr.tw = setTimeout(() => scr.root.classList.remove('tween'), ms); }
 function albumReset(scr) { album.mode = 'play'; album.vel = 0; album.anim = null; setRot(scr, 0); hint(scr, ''); }
 function toRing(scr) {
+  SFX.pop(0.45, 0.8);
   album.mode = 'hold'; album.anim = null; album.t = scr.t;
   // the info box slides out first, then the covers fold back into the ring
   const boxes = D.screens.album.tree.filter(n => /^box|^Group 2147203957/.test(n.nm)).map(n => scr.byId[n.i]).filter(Boolean);
@@ -552,6 +576,7 @@ function toRing(scr) {
   }, 420);
 }
 function toAlbum(scr, i) {
+  SFX.pop(0.5, 1.15);
   const R = albumParts(scr); album.mode = 'hold'; album.vel = 0; album.anim = null; album.drag = null;
   tween(scr, 1100); setRot(scr, 0); album.t = R.holds[i]; scr.apply(album.t);
   hint(scr, '좌우로 밀어서 넘기기 · 탭하면 전체 보기');
@@ -601,7 +626,7 @@ function hookAlbum(scr) {
         const i0 = H.reduce((bi, h, k) => Math.abs(h - t0) < Math.abs(H[bi] - t0) ? k : bi, 0);
         if (i === i0 && Math.abs(dx) > 40) i = Math.max(0, Math.min(H.length - 1, i0 + (dx < 0 ? 1 : -1)));
         i = Math.max(i0 - 1, Math.min(i0 + 1, i)); // one album per swipe
-        glideTo(H[i]);
+        if (i !== i0) SFX.tok(i > i0 ? 990 : 740, 0.32); glideTo(H[i]);
       }
       return;
     }
@@ -609,7 +634,7 @@ function hookAlbum(scr) {
       const map = calibrate(scr);
       for (const [k, i] of map) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { toAlbum(scr, i); return; } }
       // a cover without a story: a small shake, the ring stays
-      for (const k of R.kids) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { k.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); } }
+      for (const k of R.kids) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { SFX.duk(); k.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); } }
       return;
     }
     toRing(scr);
@@ -665,7 +690,7 @@ function tagHover(el, key, ok, scr) {
   }
   scr.anims = scr.anims.filter(an => !an.dead);
   let busy = false;
-  el.addEventListener('pointerenter', () => { if (!ok()) return; el.hoverStart = performance.now(); const p = pointer(scr); p && p.to(el); });
+  el.addEventListener('pointerenter', e => { if (!ok()) return; if (e.pointerType === 'mouse') SFX.tick(0.1, 2800); el.hoverStart = performance.now(); const p = pointer(scr); p && p.to(el); });
   el.addEventListener('pointerleave', () => { el.hoverStart = null; });
   el.addEventListener('click', e => {
     e.stopPropagation(); if (!ok() || busy) return; busy = true;
@@ -682,7 +707,7 @@ function hookTabs(scr) {
     for (const [nm, key] of Object.entries(HUB_TABS)) for (const el of scr.byName[nm] || []) tagHover(el, key, () => cur === scr, scr);
   }
   if (['album', 'films', 'people', 'book', 'books', 'book7'].includes(scr.key)) {
-    const backTo = () => (scr.key === 'book7' ? show('books') : goHome());
+    const backTo = () => { SFX.tick(); return scr.key === 'book7' ? show('books') : goHome(); };
     const back = mk('div', 'back'); back.title = 'back'; back.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(back);
     const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 122.4, films: 122.4, people: 115.79, books: 122.4, book7: 122.4 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
     chip.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(chip);
