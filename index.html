@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#fcff02">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>2026 Bias</title>
 <meta name="claude:search" content="A phone-sized interactive archive of favourite things from 2026. A yellow cover screen with sticker-like type gives way to a white card and four coloured tags; tapping a tag opens animated album, film, people and book screens, and tapping the top edge returns. Y2K sticker-collage motion piece.">
 <style>
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#ececec;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#ececec;-webkit-tap-highlight-color:transparent}
 body.phone{position:fixed;inset:0;touch-action:none;background:transparent;transition:background-color .5s}
 #stage{user-select:none;-webkit-user-select:none;-webkit-user-drag:none;position:fixed;left:50%;top:50%;width:393px;height:852px;transform-origin:50% 50%;overflow:hidden;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.18);border-radius:28px}
 body.phone #stage{background:transparent;border-radius:0;box-shadow:none;transition:transform .5s cubic-bezier(.22,1,.36,1)}
@@ -342,24 +342,19 @@ const CUES = (() => {
     [3.47, () => SFX.unfold(1.0, 0.12, false)],                          // the band rolls out from the right
     [4.47, () => { SFX.tok(1108.73, 0.32); setTimeout(() => SFX.tok(1479.98, 0.28), 90); }] // and settles
   ] };
-  // PEOPLE: every moment a cell changes colour → one blip (0.1 s buckets), louder when many change together
-  const buckets = new Map();
-  const walk = n => {
-    const t = n.t || {};
-    for (const k of ['fills', 'strokes']) { const v = t[k]; if (!v) continue;
-      const lists = Array.isArray(v) ? [v] : Object.values(v).flatMap(x => Array.isArray(x) ? [x] : Object.values(x));
-      for (const ks of lists) { let prev; for (const kf of ks) { const val = JSON.stringify(kf[1]); if (prev !== undefined && val !== prev) { const b = Math.round(kf[0] * 10) / 10; buckets.set(b, (buckets.get(b) || 0) + 1); } prev = val; } } }
-    (n.c || []).forEach(walk);
-  };
-  if (D.screens.people) D.screens.people.tree.forEach(walk);
-  const big = Math.max(1, ...buckets.values());
-  // thinned to at most one soft, low note every 0.3 s so it murmurs under the music instead of chattering
-  const LOW = [220, 246.94, 277.18, 329.63, 369.99, 440];
-  const evs = [...buckets.entries()].sort((a, b) => a[0] - b[0]); C.people = []; let lastT = -1;
-  for (const [t, n] of evs) {
-    if (n >= big * 0.8 && n > 20) { C.people.push([t, () => { SFX.tok(440, 0.14); setTimeout(() => SFX.tok(554.37, 0.12), 70); setTimeout(() => SFX.tok(659.26, 0.1), 140); }]); lastT = t; continue; }
-    if (t - lastT < 0.3) continue; lastT = t;
-    C.people.push([t, () => SFX.blip(LOW[Math.floor(Math.random() * LOW.length)], 0.05)]);
+  // PEOPLE: a soft note each time a letter/figure jumps to a new cell (its position changes), in time with the hop
+  const NOTES = [440, 493.88, 554.37, 659.26, 739.99, 880];
+  const hops = [];
+  const walk = (n, idx) => { const tr = (n.t || {}).TRANSLATION_XY;
+    if (tr && n.i !== '77:58') { let prev; tr.forEach(kf => { const v = JSON.stringify(kf[1]); if (prev !== undefined && v !== prev) hops.push([kf[0], idx]); prev = v; }); }
+    (n.c || []).forEach((c, j) => walk(c, idx * 7 + j)); };
+  if (D.screens.people) D.screens.people.tree.forEach((n, i) => walk(n, i));
+  hops.sort((x, y) => x[0] - y[0]);
+  C.people = []; let lastT = -1, inWin = 0;
+  for (const [t, idx] of hops) {
+    if (t - lastT < 0.06) { if (++inWin > 2) continue; } else inWin = 0;   // a few hops at once make a small chord, not a pile-up
+    lastT = t; const f = NOTES[Math.abs(idx) % NOTES.length];
+    C.people.push([t, () => SFX.drop(f, 0.05)]);
   }
   // the wink at the end: eye closes, then the star twinkles
   C.people.push([7.78, () => SFX.tick(0.12, 880)], [8.12, () => SFX.wink(0.1)]);
@@ -458,6 +453,8 @@ function hookPeople(scr) {
   const all = [];
   ROWS.forEach((y, r) => COLS.forEach((x, k) => {
     const ns = leaves.filter(n => { const b = n.rb || n.b, cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; return b[2] < SZ + 8 && cx > x && cx < x + SZ && cy > y && cy < y + SZ; });
+    const ALLOW = { 1: [0, 1, 2], 2: [0, 1, 2, 3], 3: [1, 2, 3, 4], 4: [1, 2, 3] }; // 엘 채 & · 먼 스 클 루 · 체 크 소 엘 · 미 사 재
+    if (!(ALLOW[r] || []).includes(k)) return;
     const els = ns.map(n => scr.byId[n.i]).filter(Boolean); if (!els.length) return;
     const round = ns.some(n => n.nm === 'end circle');
     // colour wash: multiplied over the cell so black lines stay black and white turns into the colour
@@ -636,7 +633,7 @@ const SFX = (() => {
     setLevel(amb.level0 ?? 1, 1.6);
   }
   function setLevel(x, sec = 0.8) {
-    x *= 0.5; // the music sits low, under everything
+    x *= 0.25; // the music sits low, under everything
     if (!amb) { pendingLevel = x; return; }
     const c = ctx, g = amb.bus.gain; g.cancelScheduledValues(c.currentTime); g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime); g.exponentialRampToValueAtTime(Math.max(0.0001, x), c.currentTime + sec);
   }
@@ -728,7 +725,7 @@ const SFX = (() => {
       src.start(t); src.stop(t + dur + 0.3);
     },
     // '오옹~' — a round, vocal 'o' that glides up (zoom in) or down (zoom out) with a little wobble
-    ong(dir = 1, vol = 0.32) {
+    ong(dir = 1, vol = 0.1) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005, dur = 0.42;
       const [f0, f1] = dir > 0 ? [440, 659.26] : [659.26, 440];
       const o = c.createOscillator(), o2 = c.createOscillator(), vib = c.createOscillator(), vg = c.createGain();
@@ -988,6 +985,12 @@ hookMain(S('main'));
 hookBooks(S('books'));
 hookPeople(S('people'));
 hookFilms(S('films'));
+// the page itself never zooms (iOS double-tap and pinch on the page); our own pinch-zoom on the book screens still works
+(() => { let lastTouch = 0;
+  document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouch < 350) e.preventDefault(); lastTouch = now; }, { passive: false });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+})();
 hookZoom(S('book7'));
 
 let stageBox = [0, 0];
