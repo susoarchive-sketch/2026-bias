@@ -652,7 +652,7 @@ hookZoom(S('book7'));
 
 let stageBox = [0, 0];
 // vertical range of each screen that holds content (design px); the rest is plain background
-const BAND = { main: [52, 770], hub: [52, 770], album: [86, 610], films: [86, 668], people: [86, 722], books: [86, 750], book7: [86, 750] };
+const BAND = { main: [52, 770], hub: [52, 770], album: [66, 610], films: [66, 668], people: [66, 722], books: [66, 730], book7: [66, 730] };
 const lvhProbe = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none'; document.documentElement.appendChild(d); return d; })();
 function fit() {
   const vw = document.documentElement.clientWidth || innerWidth;
