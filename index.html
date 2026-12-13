@@ -674,6 +674,15 @@ function fit() {
 }
 addEventListener('resize', fit); window.visualViewport && visualViewport.addEventListener('resize', fit); fit();
 show('main', 0);
+// hold the intro at its first frame until the cover's images are decoded, so the '2026' lettering is seen being written on slow phones
+manualT = 0; app.style.opacity = 0;
+(() => {
+  const imgs = [...S('main').root.querySelectorAll('img')];
+  const ready = Promise.all(imgs.map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => {})));
+  const go = () => { if (manualT === null) return; manualT = null; start = performance.now(); app.style.transition = document.body.classList.contains('phone') ? 'transform .5s cubic-bezier(.22,1,.36,1), opacity .35s' : 'opacity .35s'; app.style.opacity = 1; };
+  const vis = () => document.visibilityState === 'visible' ? Promise.resolve() : new Promise(r => document.addEventListener('visibilitychange', function h() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', h); r(); } }));
+  Promise.race([ready, new Promise(r => setTimeout(r, 6000))]).then(vis).then(() => requestAnimationFrame(() => requestAnimationFrame(go)));
+})();
 requestAnimationFrame(frame);
 
 // test hooks
