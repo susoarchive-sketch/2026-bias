@@ -434,9 +434,54 @@ function introGo(dir) {
   if (dir > 0 && (intro.st === 'cover' || intro.st === 'rev')) intro.st = 'fwd';
   if (dir < 0 && (intro.st === 'cat' || intro.st === 'fwd')) intro.st = 'rev';
 }
+
+/* ---------- sound: synthesized in the browser (no files) ---------- */
+const SFX = (() => {
+  let ctx = null, out = null; const on = true;
+  const ac = () => {
+    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C();
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+      out = ctx.createGain(); out.gain.value = 0.9; out.connect(comp).connect(ctx.destination); }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  // phones only allow sound after a touch: wake the audio on the first one
+  const unlock = () => { const c = ac(); if (!c) return; const b = c.createBuffer(1, 1, 22050), src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); };
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, unlock, { passive: true }));
+  const noise = (c, t, dur, vol, hp) => {
+    const n = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = n; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
+    src.connect(f).connect(g).connect(out); src.start(t);
+  };
+  const env = (g, t, peak, a, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  return {
+    // '톡': a small round drop landing — pitch falls into the note, soft click on top
+    tok(freq, vol = 0.42) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(freq * 1.6, t); o.frequency.exponentialRampToValueAtTime(freq, t + 0.025);
+      env(g, t, vol, 0.004, 0.17); o.connect(g).connect(out); o.start(t); o.stop(t + 0.22);
+      const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'triangle'; o2.frequency.value = freq / 2;
+      env(g2, t, vol * 0.35, 0.003, 0.08); o2.connect(g2).connect(out); o2.start(t); o2.stop(t + 0.12);
+      noise(c, t, 0.012, vol * 0.25, 4000);
+    },
+    // '뽁': a bubble pop — fast upward sweep with a pop of air
+    pop(vol = 0.55) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(1250, t + 0.055);
+      env(g, t, vol, 0.006, 0.11); o.connect(g).connect(out); o.start(t); o.stop(t + 0.16);
+      noise(c, t, 0.02, vol * 0.3, 2500);
+    }
+  };
+})();
+// one note per dot as it lands on its tag (ALBUM → FILMS → PEOPLE → BOOK), rising
+const DOT_LANDS = [[2.7, 880], [2.9, 1108.73], [3.1, 1318.51], [3.3, 1760]];
 function introTick(scr, raw) {
   const now = performance.now(), dt = intro.last ? Math.min(0.05, (now - intro.last) / 1000) : 0; intro.last = now;
-  if (intro.st === 'fwd') { intro.t += dt; if (intro.t >= T_END) { intro.t = T_END; intro.st = 'cat'; } }
+  if (intro.st === 'fwd') { const p0 = intro.t; intro.t += dt; if (intro.t >= T_END) { intro.t = T_END; intro.st = 'cat'; } for (const [L, f] of DOT_LANDS) if (p0 < L && intro.t >= L) SFX.tok(f); }
   if (intro.st === 'rev') { intro.t -= dt * 1.4; if (intro.t <= T_FROM) { intro.t = T_FROM; intro.st = 'cover'; } }
   scr.tReal = raw <= 8 ? raw : 1.5 + ((raw - 1.5) % 6.5);
   const t = intro.st === 'cover' ? Math.min(raw, T_FROM) : intro.t;
@@ -624,7 +669,7 @@ function tagHover(el, key, ok, scr) {
   el.addEventListener('pointerleave', () => { el.hoverStart = null; });
   el.addEventListener('click', e => {
     e.stopPropagation(); if (!ok() || busy) return; busy = true;
-    const p = pointer(scr); if (p) p.hide();
+    const p = pointer(scr); if (p) p.hide(); SFX.pop();
     el.classList.add('press'); setTimeout(() => { el.classList.remove('press'); el.hoverStart = null; busy = false; show(key); }, 220);
   });
 }
