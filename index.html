@@ -198,7 +198,7 @@ class Screen {
       const pn = find(p.id) || { i: p.id, nm: p.nm, b: [p.x, p.y, p.w, p.h], o: 1 };
       const pe = mk('div', 'n'); place(pe, p.x, p.y, p.w, p.h); pe.style.transformStyle = 'preserve-3d'; pe.style.transformOrigin = '50% 50%';
       const ie = mk('div', 'n'); place(ie, 0, 0, p.img.w, p.img.h); ie.style.transform = `translateZ(${p.img.tz}px)`; if (!p.img.bf) ie.style.backfaceVisibility = 'hidden';
-      const img = mk('img'); img.src = F.assets[p.img.a]; img.draggable = false; ie.appendChild(img); pe.appendChild(ie); spin.appendChild(pe);
+      const img = mk('img', 'filmphoto'); img.src = F.assets[p.img.a]; img.draggable = false; ie.appendChild(img); pe.appendChild(ie); spin.appendChild(pe);
       const imn = find(p.img.id); ie.style.opacity = imn ? imn.o : p.img.o;
       if (pn.t) this.anims.push({ el: pe, n: pn });
       if (imn && imn.t) this.anims.push({ el: ie, n: imn, baseTf: `translateZ(${p.img.tz}px)` });
@@ -479,40 +479,43 @@ function hookPeople(scr) {
 /* ---------- FILMS: tap a photo on the cylinder and just that photo comes forward, big; tap again to send it back ---------- */
 function hookFilms(scr) {
   const root = scr.root;
-  const box = mk('div', 'lightbox'); box.style.cssText = 'position:absolute;inset:0;z-index:70;display:none;background:rgba(255,255,255,0);transition:background-color .35s ease';
+  // the photos themselves take the tap (the browser hit-tests the real 3D faces, so the photo under the finger is the one picked)
+  const photos = [...root.querySelectorAll('img.filmphoto')];
+  photos.forEach(im => { im.style.pointerEvents = 'auto'; im.style.cursor = 'zoom-in'; });
+  const box = mk('div', 'lightbox'); box.style.cssText = 'position:absolute;inset:0;z-index:80;display:none;background:rgba(255,255,255,0);transition:background-color .35s ease;pointer-events:auto';
   const big = mk('img'); big.draggable = false; big.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:0 18px 40px rgba(0,0,0,.18);transition:transform .5s cubic-bezier(.22,1,.36,1)';
-  box.appendChild(big); root.appendChild(box);
+  const x = mk('button', 'lbclose'); x.setAttribute('aria-label', '닫기');
+  x.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 2L14 14M14 2L2 14" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  x.style.cssText = 'position:absolute;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s ease';
+  box.append(big, x); root.appendChild(box);
   const k = () => root.getBoundingClientRect().width / W;
-  let from = null, open = false;
-  const photos = () => [...root.querySelectorAll('img')].filter(i => i.closest('[style*="preserve-3d"]'));
-  const pick = (cx, cy) => {
-    let best = null, bw = 0;
-    for (const im of photos()) { const face = im.parentNode; if (parseFloat(getComputedStyle(face).opacity) < 0.3) continue;
-      const r = im.getBoundingClientRect(); if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) continue;
-      if (r.width > bw) { bw = r.width; best = { im, r }; } }
-    return best;
-  };
   const toLocal = r => { const R = root.getBoundingClientRect(), s = k(); return [(r.left - R.left) / s, (r.top - R.top) / s, r.width / s, r.height / s]; };
-  const show = hit => {
-    from = toLocal(hit.r); big.src = hit.im.src; const w = 360, h = w * 150 / 250, x = (W - w) / 2, y = 330 - h / 2 + 15;
+  let from = null, open = false, busy = false;
+  const w = 360, h = w * 150 / 250, bx = (W - w) / 2, by = 345 - h / 2;
+  x.style.left = (bx + w - 44) + 'px'; x.style.top = (by - 50) + 'px';
+  const show = im => {
+    if (open || busy) return; from = toLocal(im.getBoundingClientRect()); big.src = im.src;
     big.style.width = w + 'px'; big.style.height = h + 'px'; big.style.transition = 'none';
     big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`;
-    box.style.display = 'block'; void big.offsetWidth; big.style.transition = ''; box.style.backgroundColor = 'rgba(255,255,255,.82)';
-    big.style.transform = `translate(${x}px,${y}px) scale(1)`; open = true; SFX.pop(0.5, 1.15);
+    box.style.display = 'block'; void big.offsetWidth; big.style.transition = ''; box.style.backgroundColor = 'rgba(255,255,255,.86)';
+    big.style.transform = `translate(${bx}px,${by}px) scale(1)`; x.style.opacity = '1'; open = true; busy = true; setTimeout(() => busy = false, 450); SFX.pop(0.5, 1.15);
   };
   const hide = () => {
-    if (!open) return; open = false; const w = parseFloat(big.style.width), h = parseFloat(big.style.height);
-    big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`; box.style.backgroundColor = 'rgba(255,255,255,0)';
-    SFX.pop(0.45, 0.8); setTimeout(() => { if (!open) box.style.display = 'none'; }, 480);
+    if (!open || busy) return; open = false; busy = true;
+    big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`; box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0';
+    SFX.pop(0.45, 0.8); setTimeout(() => { busy = false; if (!open) box.style.display = 'none'; }, 500);
   };
+  // a tap on a photo opens it (a drag doesn't)
   let d = null;
-  root.addEventListener('pointerdown', e => { if (cur !== scr || e.target.closest('.backchip,.back')) return; d = { x: e.clientX, y: e.clientY }; });
-  root.addEventListener('pointerup', e => {
-    if (!d || cur !== scr) return; const tap = Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8; d = null; if (!tap) return;
-    if (open) { hide(); return; }
-    const hit = pick(e.clientX, e.clientY); if (hit) show(hit);
+  photos.forEach(im => {
+    im.addEventListener('pointerdown', e => { if (cur !== scr) return; d = { x: e.clientX, y: e.clientY, im }; });
+    im.addEventListener('pointerup', e => { if (!d || d.im !== im || cur !== scr) return; const tap = Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8; d = null; if (tap) { e.stopPropagation(); show(im); } });
   });
-  scr.filmsReset = () => { open = false; box.style.display = 'none'; box.style.backgroundColor = 'rgba(255,255,255,0)'; };
+  // while open, every tap stays on the overlay: the X (or anywhere around the photo) closes it, nothing reaches the cylinder
+  ['pointerdown', 'pointerup', 'click'].forEach(ev => box.addEventListener(ev, e => e.stopPropagation()));
+  x.addEventListener('click', e => { e.stopPropagation(); hide(); });
+  box.addEventListener('click', e => { if (e.target === box) hide(); });
+  scr.filmsReset = () => { open = false; busy = false; box.style.display = 'none'; box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0'; };
 }
 function hookZoom(scr) {
   const root = scr.root, layer = mk('div', 'pan'); layer.style.cssText = 'position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0';
