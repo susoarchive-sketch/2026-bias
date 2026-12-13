@@ -8,9 +8,9 @@
 <meta name="claude:search" content="A phone-sized interactive archive of favourite things from 2026. A yellow cover screen with sticker-like type gives way to a white card and four coloured tags; tapping a tag opens animated album, film, people and book screens, and tapping the top edge returns. Y2K sticker-collage motion piece.">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#ececec;-webkit-tap-highlight-color:transparent}
-body.phone{position:fixed;inset:0;touch-action:none;background:#fffde6;transition:background-color .5s}
+body.phone{position:fixed;inset:0;touch-action:none;background:transparent;transition:background-color .5s}
 #stage{user-select:none;-webkit-user-select:none;-webkit-user-drag:none;position:fixed;left:50%;top:50%;width:393px;height:852px;transform-origin:50% 50%;overflow:hidden;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.18);border-radius:28px}
-body.phone #stage{border-radius:0;box-shadow:none;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+body.phone #stage{background:transparent;border-radius:0;box-shadow:none;transition:transform .5s cubic-bezier(.22,1,.36,1)}
 .screen{position:absolute;inset:0;background-size:100% 100%;overflow:hidden}
 .n{position:absolute;box-sizing:border-box;pointer-events:none}
 .n>img.selfbg{position:absolute;inset:0}
@@ -272,15 +272,25 @@ let cur = null, start = 0, paused = false, manualT = null;
 const EDGE = { main: ['#fcff02', '#fffffe'], hub: ['#fcff02', '#fffffe'], album: ['#ffffff', '#ffffff'], films: ['#ffffff', '#ffffff'], people: ['#fcff02', '#fffffe'], books: ['#fcff02', '#fffffe'], book7: ['#ffffff', '#ffffff'] };
 // thin fixed strips on the top and bottom edges: Safari tints the status-bar area and the bottom toolbar from them
 const edgeTop = document.createElement('div'), edgeBot = document.createElement('div');
-edgeTop.style.cssText = 'position:fixed;left:0;right:0;top:0;height:4px;z-index:100;pointer-events:none';
-edgeBot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:4px;z-index:100;pointer-events:none';
+edgeTop.style.cssText = 'position:fixed;left:0;right:0;top:0;height:12px;z-index:100;pointer-events:none';
+edgeBot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:12px;z-index:100;pointer-events:none';
 document.body.append(edgeTop, edgeBot);
+const edgeCv = {};
+// colour of the screen's own background exactly where the phone's top and bottom edges cut it
+function edgeSample(key, cb) {
+  const sd = D.screens[key]; if (!sd) return;
+  const go = c => { const vh = innerHeight, k = H / (stageBox[1] - stageBox[0]); const yT = Math.max(0, Math.min(H - 1, Math.round((0 - stageBox[0]) * k + 6 * k))), yB = Math.max(0, Math.min(H - 1, Math.round((vh - stageBox[0]) * k - 6 * k)));
+    const px = y => { const d = c.getImageData(0, y, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; }; cb(px(yT), px(yB)); };
+  if (edgeCv[key]) return go(edgeCv[key]);
+  const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 4; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 4, H); edgeCv[key] = x; go(x); }; im.src = sd.assets[sd.bg];
+}
 function edgeColor(key) {
   const [t, b] = EDGE[key] || ['#ffffff', '#ffffff'];
   edgeTop.style.backgroundColor = t; edgeBot.style.backgroundColor = b;
+  if (document.body.classList.contains('phone')) edgeSample(key, (ct, cb) => { if (cur && cur.key === key) { edgeTop.style.backgroundColor = ct; edgeBot.style.backgroundColor = cb; } });
   // the strip under the status bar / Dynamic Island takes the screen's top colour, the bottom strip its bottom colour
-  const he = document.documentElement.style; he.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) no-repeat fixed`; he.backgroundColor = b; app.style.backgroundColor = b; // anything outside the page (behind Safari's bottom bar) takes the bottom colour
-  if (document.body.classList.contains('phone')) { const sd = D.screens[key], bgu = sd && sd.assets[sd.bg]; document.body.style.background = (bgu ? `url(${bgu}) 0 ${stageBox[0]}px / 100% ${stageBox[1] - stageBox[0]}px no-repeat, ` : '') + `linear-gradient(${t} 0px, ${t} ${stageBox[0] + 1}px, ${b} ${stageBox[1] - 1}px, ${b} 100%) ${b}`; document.body.style.minHeight = '100lvh'; }
+  const he = document.documentElement.style; he.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) no-repeat fixed`; he.backgroundColor = t; app.style.backgroundColor = 'transparent'; // anything outside the page (behind Safari's bottom bar) takes the bottom colour
+  if (document.body.classList.contains('phone')) { const sd = D.screens[key], bgu = sd && sd.assets[sd.bg]; document.body.style.background = (bgu ? `url(${bgu}) 0 ${stageBox[0]}px / 100% ${stageBox[1] - stageBox[0]}px no-repeat, ` : '') + `linear-gradient(${t} 0px, ${t} ${stageBox[0] + 1}px, ${b} ${stageBox[1] - 1}px, ${b} 100%)`; document.body.style.minHeight = '100lvh'; }
   else { document.body.style.background = ''; document.body.style.minHeight = ''; }
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t);
 }
