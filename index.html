@@ -246,7 +246,7 @@ class Screen {
       if (sx !== 1 || sy !== 1) { if (sx !== sy && n.r) tf += `rotate(${-n.r}deg) scale(${sx},${sy}) rotate(${n.r}deg) `; else tf += `scale(${sx},${sy}) `; }
       if (a.baseTf) tf += a.baseTf;
       a.el.style.transform = tf; if (!a.wc) { if (a.el.style.transformStyle !== 'preserve-3d' && this.key !== 'album') a.el.style.willChange = 'transform'; a.wc = 1; }
-      if (tr.OPACITY) a.el.style.opacity = sample(tr.OPACITY, t);
+      if (tr.OPACITY) { const op = sample(tr.OPACITY, t); a.el.style.opacity = op; a.el.style.visibility = op < 0.004 ? 'hidden' : ''; } // fully transparent layers aren't drawn at all (Safari left hairlines of hidden album boxes)
       if (tr.WIDTH) a.el.style.width = sample(tr.WIDTH, t) + 'px';
       if (tr.HEIGHT) a.el.style.height = sample(tr.HEIGHT, t) + 'px';
       if (a.fillEls && tr.fills && tr.fills['0']) { const col = sample(tr.fills['0'], t); for (const e of a.fillEls) { e.setAttribute('fill', `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`); e.setAttribute('fill-opacity', col[3]); } }
@@ -266,7 +266,7 @@ class Screen {
 const app = document.getElementById('stage');
 const screens = {};
 const S = k => screens[k] || (screens[k] = new Screen(k));
-const LOOP = { hub: [0, D.screens.hub.dur], album: [0, D.screens.album.dur], films: [0, D.screens.films.dur], people: [0, D.screens.people.dur], book: [3.2, D.screens.book.dur], books: [0, 2], book7: [4.7, D.screens.book7.dur] };
+const LOOP = { hub: [0, D.screens.hub.dur], album: [0, D.screens.album.dur], films: [0, D.screens.films.dur], book: [3.2, D.screens.book.dur], books: [0, 2], book7: [4.7, D.screens.book7.dur] };
 let cur = null, start = 0, paused = false, manualT = null;
 
 const EDGE = { main: ['#fcff02', '#fffffe'], hub: ['#fcff02', '#fffffe'], album: ['#ffffff', '#ffffff'], films: ['#ffffff', '#ffffff'], people: ['#fcff02', '#fffffe'], books: ['#fcff02', '#fffffe'], book7: ['#ffffff', '#ffffff'] };
@@ -488,14 +488,15 @@ function introGo(dir) {
 
 /* ---------- sound: synthesized in the browser (no files) ---------- */
 const SFX = (() => {
-  let ctx = null, out = null, echo = null; const on = true;
+  let ctx = null, out = null, echo = null, sx = null; const on = true;
   const ac = () => {
     if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C();
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
       out = ctx.createGain(); out.gain.value = 0.9; out.connect(comp).connect(ctx.destination);
+      sx = ctx.createGain(); sx.gain.value = 0.55; sx.connect(out); // interaction sounds sit gently under the music
       // soft echo shared by the interaction sounds, like the music's
       echo = ctx.createDelay(1); echo.delayTime.value = 0.36; const efb = ctx.createGain(); efb.gain.value = 0.32; const ew = ctx.createGain(); ew.gain.value = 0.45;
-      echo.connect(efb).connect(echo); echo.connect(ew).connect(out); }
+      echo.connect(efb).connect(echo); echo.connect(ew).connect(sx); }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   };
@@ -507,15 +508,15 @@ const SFX = (() => {
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
     const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     src.buffer = n; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
-    src.connect(f).connect(g).connect(out); src.start(t);
+    src.connect(f).connect(g).connect(sx); src.start(t);
   };
 
   // one music-box tine: sine with a faint bell partial, soft attack, ringing decay, sent to the echo
   const tine = (c, t, freq, vol, dec = 0.55, send = 0.5) => {
-    const g = c.createGain(); env(g, t, vol, 0.006, dec);
+    const g = c.createGain(); env(g, t, vol, 0.014, dec);
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = freq; o.connect(g);
-    const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'sine'; o2.frequency.value = freq * 3.01; g2.gain.value = 0.12; o2.connect(g2).connect(g);
-    g.connect(out); if (echo && send) { const sg = c.createGain(); sg.gain.value = send; g.connect(sg).connect(echo); }
+    const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'sine'; o2.frequency.value = freq * 3.01; g2.gain.value = 0.05; o2.connect(g2).connect(g);
+    g.connect(sx); if (echo && send) { const sg = c.createGain(); sg.gain.value = send; g.connect(sg).connect(echo); }
     o.start(t); o2.start(t); o.stop(t + dec + 0.1); o2.stop(t + dec + 0.1);
   };
   const KEY = [440, 493.88, 554.37, 659.26, 739.99, 880, 987.77, 1108.73, 1318.51, 1479.98, 1760, 1975.53, 2217.46]; // A major pentatonic, same as the music
@@ -585,7 +586,7 @@ const SFX = (() => {
       g.gain.setValueAtTime(0.0001, t0);
       for (const [a, b] of segs) { g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(vol, t0 + a + 0.03); g.gain.setValueAtTime(vol * 0.8, t0 + Math.max(a + 0.04, b - 0.04)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + b); }
       bp.frequency.setValueAtTime(4200, t0); for (const [a, b] of segs) { bp.frequency.setValueAtTime(3800 + Math.random() * 500, t0 + a); bp.frequency.linearRampToValueAtTime(4800 + Math.random() * 800, t0 + b); }
-      src.connect(bp).connect(hp).connect(g).connect(out); src.start(t0); src.stop(t0 + end);
+      src.connect(bp).connect(hp).connect(g).connect(sx); src.start(t0); src.stop(t0 + end);
     },
     // the album covers spreading out from the ring into the cross: an airy rising sweep that lands
     spread(dur = 0.8, vol = 0.18) {
@@ -594,10 +595,10 @@ const SFX = (() => {
       const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = n; f.type = 'bandpass'; f.Q.value = 2.5;
       f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(3800, t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.15);
-      src.connect(f).connect(g).connect(out); src.start(t); src.stop(t + dur + 0.2);
+      src.connect(f).connect(g).connect(sx); src.start(t); src.stop(t + dur + 0.2);
       const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(990, t + dur);
       og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(vol * 0.35, t + dur * 0.8); og.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
-      o.connect(og).connect(out); o.start(t); o.stop(t + dur + 0.15);
+      o.connect(og).connect(sx); o.start(t); o.stop(t + dur + 0.15);
       setTimeout(() => { this.tok(1108.73, 0.4); setTimeout(() => this.tok(1318.51, 0.35), 90); }, dur * 1000);
     },
     // PEOPLE's colour shuffles: very small music-box notes
@@ -626,7 +627,7 @@ const SFX = (() => {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(1200, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.2);
-      env(g, t, vol, 0.05, 0.16); src.connect(f).connect(g).connect(out); src.start(t);
+      env(g, t, vol, 0.05, 0.16); src.connect(f).connect(g).connect(sx); src.start(t);
     },
     // a soft low note for a cover that has no story yet
     duk(vol = 0.45) {
@@ -648,7 +649,7 @@ const SFX = (() => {
       const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.8;
       f.frequency.setValueAtTime(up ? 900 : 2600, t); f.frequency.exponentialRampToValueAtTime(up ? 2600 : 900, t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.setValueAtTime(vol, t + dur * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
-      src.connect(f).connect(g).connect(out); if (echo) { const sg = c.createGain(); sg.gain.value = 0.3; g.connect(sg).connect(echo); }
+      src.connect(f).connect(g).connect(sx); if (echo) { const sg = c.createGain(); sg.gain.value = 0.3; g.connect(sg).connect(echo); }
       src.start(t); src.stop(t + dur + 0.3);
     },
     // '오옹~' — a round, vocal 'o' that glides up (zoom in) or down (zoom out) with a little wobble
@@ -663,7 +664,7 @@ const SFX = (() => {
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
       const g = c.createGain(), g2 = c.createGain(); g2.gain.value = 0.18;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol * 0.9, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(form).connect(lp).connect(g); o2.connect(g2).connect(g); g.connect(out);
+      o.connect(form).connect(lp).connect(g); o2.connect(g2).connect(g); g.connect(sx);
       if (echo) { const sg = c.createGain(); sg.gain.value = 0.35; g.connect(sg).connect(echo); }
       [o, o2, vib].forEach(x => { x.start(t); x.stop(t + dur + 0.05); });
     },
@@ -672,7 +673,7 @@ const SFX = (() => {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
       const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); o.type = 'sine'; o.frequency.value = freq; lp.type = 'lowpass'; lp.frequency.value = 2400;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.018); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-      o.connect(lp).connect(g).connect(out); if (echo) { const sg = c.createGain(); sg.gain.value = 0.6; g.connect(sg).connect(echo); }
+      o.connect(lp).connect(g).connect(sx); if (echo) { const sg = c.createGain(); sg.gain.value = 0.6; g.connect(sg).connect(echo); }
       o.start(t); o.stop(t + 0.5);
     },
     // wink: a quick bright twinkle
@@ -680,7 +681,7 @@ const SFX = (() => {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
       [1760, 2217.46, 2637.02, 3520].forEach((f, i) => tine(c, t + i * 0.035, f, vol * (1 - i * 0.12), 0.35 + i * 0.1, 0.6));
       const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(5200, t + 0.12);
-      env(g, t, vol * 0.25, 0.01, 0.14); o.connect(g).connect(out); o.start(t); o.stop(t + 0.2);
+      env(g, t, vol * 0.25, 0.01, 0.14); o.connect(g).connect(sx); o.start(t); o.stop(t + 0.2);
     }
   };
 })();
@@ -694,13 +695,14 @@ const WRITE_DELAY = 1100; // ms: the music comes in first, then the pen
 function startWrite(now) { if (write.at !== null) return; const d = now ? 0 : WRITE_DELAY; write.at = performance.now() + d; setTimeout(() => SFX.scribble(WRITE_SEGS), d); }
 function introTick(scr, raw) {
   scr.tWrite = write.at === null ? 0 : Math.max(0, Math.min(2, (performance.now() - write.at) / 1000));
-  { const g = scr.byId['194:8011']; if (g) g.style.visibility = scr.tWrite > 0.06 ? '' : 'hidden'; } // not even the pen's first dot before it writes
+
   const now = performance.now(), dt = intro.last ? Math.min(0.05, (now - intro.last) / 1000) : 0; intro.last = now;
   if (intro.st === 'fwd') { const p0 = intro.t; intro.t += dt; if (intro.t >= T_END) { intro.t = T_END; intro.st = 'cat'; } for (const [L, f] of DOT_LANDS) if (p0 < L && intro.t >= L) SFX.drop(f); }
   if (intro.st === 'rev') { const p0 = intro.t; intro.t -= dt * 1.4; if (intro.t <= T_FROM) { intro.t = T_FROM; intro.st = 'cover'; } for (const [L, f] of DOT_LANDS) if (p0 >= L && intro.t < L) SFX.drop(f * 0.75, 0.06); }
   scr.tReal = raw <= 8 ? raw : 1.5 + ((raw - 1.5) % 6.5);
   const t = intro.st === 'cover' ? Math.min(raw, T_FROM) : intro.t;
   scr.apply(t);
+  if (scr.tWrite <= 0.06) { const g = scr.byId['194:8011']; if (g) g.style.visibility = 'hidden'; } // not even the pen's first dot before it writes
 }
 function hookMain(scr) {
   for (const a of scr.anims) {
