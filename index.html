@@ -270,11 +270,17 @@ const LOOP = { hub: [0, D.screens.hub.dur], album: [0, D.screens.album.dur], fil
 let cur = null, start = 0, paused = false, manualT = null;
 
 const EDGE = { main: ['#fcff02', '#fffffe'], hub: ['#fcff02', '#fffffe'], album: ['#ffffff', '#ffffff'], films: ['#ffffff', '#ffffff'], people: ['#fcff02', '#fffffe'], books: ['#fcff02', '#fffffe'], book7: ['#ffffff', '#ffffff'] };
+// thin fixed strips on the top and bottom edges: Safari tints the status-bar area and the bottom toolbar from them
+const edgeTop = document.createElement('div'), edgeBot = document.createElement('div');
+edgeTop.style.cssText = 'position:fixed;left:0;right:0;top:0;height:4px;z-index:100;pointer-events:none';
+edgeBot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:4px;z-index:100;pointer-events:none';
+document.body.append(edgeTop, edgeBot);
 function edgeColor(key) {
   const [t, b] = EDGE[key] || ['#ffffff', '#ffffff'];
+  edgeTop.style.backgroundColor = t; edgeBot.style.backgroundColor = b;
   // the strip under the status bar / Dynamic Island takes the screen's top colour, the bottom strip its bottom colour
-  const he = document.documentElement.style; he.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) no-repeat fixed`; he.backgroundColor = b; // anything outside the page (behind Safari's bottom bar) takes the bottom colour
-  if (document.body.classList.contains('phone')) { document.body.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%)`; document.body.style.minHeight = '100lvh'; }
+  const he = document.documentElement.style; he.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) no-repeat fixed`; he.backgroundColor = b; app.style.backgroundColor = b; // anything outside the page (behind Safari's bottom bar) takes the bottom colour
+  if (document.body.classList.contains('phone')) { document.body.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) ${b}`; document.body.style.minHeight = '100lvh'; }
   else { document.body.style.background = ''; document.body.style.minHeight = ''; }
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t);
 }
@@ -623,7 +629,7 @@ function hookTabs(scr) {
   if (['album', 'films', 'people', 'book', 'books', 'book7'].includes(scr.key)) {
     const backTo = () => (scr.key === 'book7' ? show('books') : goHome());
     const back = mk('div', 'back'); back.title = 'back'; back.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(back);
-    const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 112.16, films: 113.32, people: 118.53, books: 122.4, book7: 129.53 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
+    const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 112.16, films: 113.32, people: 115.79, books: 122.4, book7: 129.53 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
     chip.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(chip);
     const lab = scr.byId[BACK_IDS[scr.key]]; if (lab) { lab.classList.add('hit'); lab.addEventListener('click', e => { e.stopPropagation(); backTo(); }); }
   }
