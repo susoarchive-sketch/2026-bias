@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#fcff02">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>2026 Bias · with music</title>
+<meta name="claude:search" content="A phone-sized interactive archive of favourite things from 2026. A yellow cover screen with sticker-like type gives way to a white card and four coloured tags; tapping a tag opens animated album, film, people and book screens, and tapping the top edge returns. Y2K sticker-collage motion piece.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;background:#ececec;-webkit-tap-highlight-color:transparent}
+body.phone{position:fixed;inset:0;touch-action:none;background:transparent;transition:background-color .5s}
+#stage{user-select:none;-webkit-user-select:none;-webkit-user-drag:none;position:fixed;left:50%;top:50%;width:393px;height:852px;transform-origin:50% 50%;overflow:hidden;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.18);border-radius:28px}
+body.phone #stage{background:transparent;border-radius:0;box-shadow:none;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.screen{position:absolute;inset:0;background-size:100% 100%;overflow:hidden}
+.n{position:absolute;box-sizing:border-box;pointer-events:none}
+.n>img.selfbg{position:absolute;inset:0}
+.backchip{position:absolute;left:4px;top:53px;width:36px;height:44px;padding:0;border:0;background:none;cursor:pointer;z-index:60;pointer-events:auto;transition:translate .3s cubic-bezier(.22,1,.36,1)}
+.backchip img{position:absolute;left:13.14px;top:9.3px;width:10.84px;height:25.43px;display:block}
+@media (hover:hover){.backchip:hover{translate:-3px 0}}.backchip:active{translate:-4px 0}
+.n>img{display:block;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-select:none}
+.n>svg{display:block}
+.hit{cursor:pointer;pointer-events:auto}
+.num{transition:scale .3s cubic-bezier(.22,1,.36,1)}.num.lbl{filter:drop-shadow(0 0 8.7px #FCFE2A)}@media (hover:hover){.num:hover{scale:1.35}.num.lbl:hover{scale:1.06}.num.still:hover{scale:1}}
+.pan{will-change:transform;cursor:grab}
+.tween .n{transition:transform 1s cubic-bezier(.22,1,.36,1),opacity .6s ease,rotate 1s cubic-bezier(.22,1,.36,1)!important}
+.ringhint{position:absolute;left:0;right:0;bottom:120px;text-align:center;font:500 11px/1 ui-monospace,Menlo,monospace;color:#8a8a8a;opacity:0;transition:opacity .4s;pointer-events:none;z-index:40}
+.ringhint.on{opacity:1}
+.screen{touch-action:none}
+.cue{position:absolute;left:50%;bottom:34px;width:22px;height:34px;margin-left:-11px;border:1.5px solid rgba(0,0,0,.55);border-radius:12px;opacity:0;transition:opacity .5s;pointer-events:none;z-index:40}
+.cue i{position:absolute;left:50%;top:7px;width:4px;height:7px;margin-left:-2px;border-radius:2px;background:rgba(0,0,0,.6);animation:cue 1.6s cubic-bezier(.5,0,.5,1) infinite}
+.cue.on{opacity:1}
+@keyframes cue{0%{translate:0 0;opacity:1}70%{translate:0 10px;opacity:0}100%{translate:0 0;opacity:0}}
+.tag{transition:scale .45s cubic-bezier(.22,1,.36,1),translate .45s cubic-bezier(.22,1,.36,1),rotate .45s cubic-bezier(.22,1,.36,1)}
+@media (hover:hover){.tag:hover{scale:1.1;translate:0 -4px;rotate:-3deg;z-index:5}}
+.tag.press{scale:.96;translate:0 1px;rotate:0deg;transition-duration:.18s}
+.arrow{transition:translate .55s cubic-bezier(.22,1,.36,1);z-index:6}
+.arrow.gone{visibility:hidden;transition:none}
+@media (prefers-reduced-motion:reduce){.tag,.arrow,.arrow .adot{transition:none}}
+.back{position:absolute;left:0;top:0;width:393px;height:56px;cursor:pointer;z-index:50;pointer-events:auto}
+</style></head><body>
+<div id="stage"></div>
+<script>window.__BIAS_DATA__={screens:{},backIcon:"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTEiIGhlaWdodD0iMjYiIHZpZXdCb3g9IjAgMCAxMSAyNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNNy4xMTkxNCAyNS40Mjk3QzYuNjg5NDUgMjUuNDI5NyA2LjMyODEyIDI1LjI4MzIgNi4wMzUxNiAyNC45OTAyQzUuNzYxNzIgMjQuNjk3MyA1LjYyNSAyNC4zNTU1IDUuNjI1IDIzLjk2NDhDNS42MjUgMjMuNTc0MiA1Ljc2MTcyIDIzLjIzMjQgNi4wMzUxNiAyMi45Mzk1QzYuMzI4MTIgMjIuNjQ2NSA2LjY4OTQ1IDIyLjUgNy4xMTkxNCAyMi41SDkuMzQ1N0M5Ljc3NTM5IDIyLjUgMTAuMTI3IDIyLjY0NjUgMTAuNDAwNCAyMi45Mzk1QzEwLjY5MzQgMjMuMjMyNCAxMC44Mzk4IDIzLjU3NDIgMTAuODM5OCAyMy45NjQ4QzEwLjgzOTggMjQuMzU1NSAxMC42OTM0IDI0LjY5NzMgMTAuNDAwNCAyNC45OTAyQzEwLjEyNyAyNS4yODMyIDkuNzc1MzkgMjUuNDI5NyA5LjM0NTcgMjUuNDI5N0g3LjExOTE0Wk01LjI0NDE0IDIxLjY3OTdDNC44MTQ0NSAyMS42Nzk3IDQuNDUzMTIgMjEuNTMzMiA0LjE2MDE2IDIxLjI0MDJDMy44ODY3MiAyMC45NDczIDMuNzUgMjAuNjA1NSAzLjc1IDIwLjIxNDhDMy43NSAxOS44MjQyIDMuODg2NzIgMTkuNDgyNCA0LjE2MDE2IDE5LjE4OTVDNC40NTMxMiAxOC44OTY1IDQuODE0NDUgMTguNzUgNS4yNDQxNCAxOC43NUg3LjQ3MDdDNy45MDAzOSAxOC43NSA4LjI1MTk1IDE4Ljg5NjUgOC41MjUzOSAxOS4xODk1QzguODE4MzYgMTkuNDgyNCA4Ljk2NDg0IDE5LjgyNDIgOC45NjQ4NCAyMC4yMTQ4QzguOTY0ODQgMjAuNjA1NSA4LjgxODM2IDIwLjk0NzMgOC41MjUzOSAyMS4yNDAyQzguMjUxOTUgMjEuNTMzMiA3LjkwMDM5IDIxLjY3OTcgNy40NzA3IDIxLjY3OTdINS4yNDQxNFpNMy4zNjkxNCAxNy45Mjk3QzIuOTM5NDUgMTcuOTI5NyAyLjU3ODEyIDE3Ljc4MzIgMi4yODUxNiAxNy40OTAyQzIuMDExNzIgMTcuMTk3MyAxLjg3NSAxNi44NTU1IDEuODc1IDE2LjQ2NDhDMS44NzUgMTYuMDc0MiAyLjAxMTcyIDE1LjczMjQgMi4yODUxNiAxNS40Mzk1QzIuNTc4MTIgMTUuMTQ2NSAyLjkzOTQ1IDE1IDMuMzY5MTQgMTVINS41OTU3QzYuMDI1MzkgMTUgNi4zNzY5NSAxNS4xNDY1IDYuNjUwMzkgMTUuNDM5NUM2Ljk0MzM2IDE1LjczMjQgNy4wODk4NCAxNi4wNzQyIDcuMDg5ODQgMTYuNDY0OEM3LjA4OTg0IDE2Ljg1NTUgNi45NDMzNiAxNy4xOTczIDYuNjUwMzkgMTcuNDkwMkM2LjM3Njk1IDE3Ljc4MzIgNi4wMjUzOSAxNy45Mjk3IDUuNTk1NyAxNy45Mjk3SDMuMzY5MTRaTTEuNDk0MTQgMTQuMTc5N0MxLjA2NDQ1IDE0LjE3OTcgMC43MDMxMjUgMTQuMDMzMiAwLjQxMDE1NiAxMy43NDAyQzAuMTM2NzE5IDEzLjQ0NzMgMCAxMy4xMDU1IDAgMTIuNzE0OEMwIDEyLjMyNDIgMC4xMzY3MTkgMTEuOTgyNCAwLjQxMDE1NiAxMS42ODk1QzAuNzAzMTI1IDExLjM5NjUgMS4wNjQ0NSAxMS4yNSAxLjQ5NDE0IDExLjI1SDMuNzIwN0M0LjE1MDM5IDExLjI1IDQuNTAxOTUgMTEuMzk2NSA0Ljc3NTM5IDExLjY4OTVDNS4wNjgzNiAxMS45ODI0IDUuMjE0ODQgMTIuMzI0MiA1LjIxNDg0IDEyLjcxNDhDNS4yMTQ4NCAxMy4xMDU1IDUuMDY4MzYgMTMuNDQ3MyA0Ljc3NTM5IDEzLjc0MDJDNC41MDE5NSAxNC4wMzMyIDQuMTUwMzkgMTQuMTc5NyAzLjcyMDcgMTQuMTc5N0gxLjQ5NDE0Wk0zLjM2OTE0IDEwLjQyOTdDMi45Mzk0NSAxMC40Mjk3IDIuNTc4MTIgMTAuMjgzMiAyLjI4NTE2IDkuOTkwMjNDMi4wMTE3MiA5LjY5NzI3IDEuODc1IDkuMzU1NDcgMS44NzUgOC45NjQ4NEMxLjg3NSA4LjU3NDIyIDIuMDExNzIgOC4yMzI0MiAyLjI4NTE2IDcuOTM5NDVDMi41NzgxMiA3LjY0NjQ4IDIuOTM5NDUgNy41IDMuMzY5MTQgNy41SDUuNTk1N0M2LjAyNTM5IDcuNSA2LjM3Njk1IDcuNjQ2NDggNi42NTAzOSA3LjkzOTQ1QzYuOTQzMzYgOC4yMzI0MiA3LjA4OTg0IDguNTc0MjIgNy4wODk4NCA4Ljk2NDg0QzcuMDg5ODQgOS4zNTU0NyA2Ljk0MzM2IDkuNjk3MjcgNi42NTAzOSA5Ljk5MDIzQzYuMzc2OTUgMTAuMjgzMiA2LjAyNTM5IDEwLjQyOTcgNS41OTU3IDEwLjQyOTdIMy4zNjkxNFpNNS4yNDQxNCA2LjY3OTY5QzQuODE0NDUgNi42Nzk2OSA0LjQ1MzEyIDYuNTMzMiA0LjE2MDE2IDYuMjQwMjNDMy44ODY3MiA1Ljk0NzI3IDMuNzUgNS42MDU0NyAzLjc1IDUuMjE0ODRDMy43NSA0LjgyNDIyIDMuODg2NzIgNC40ODI0MiA0LjE2MDE2IDQuMTg5NDVDNC40NTMxMiAzLjg5NjQ4IDQuODE0NDUgMy43NSA1LjI0NDE0IDMuNzVINy40NzA3QzcuOTAwMzkgMy43NSA4LjI1MTk1IDMuODk2NDggOC41MjUzOSA0LjE4OTQ1QzguODE4MzYgNC40ODI0MiA4Ljk2NDg0IDQuODI0MjIgOC45NjQ4NCA1LjIxNDg0QzguOTY0ODQgNS42MDU0NyA4LjgxODM2IDUuOTQ3MjcgOC41MjUzOSA2LjI0MDIzQzguMjUxOTUgNi41MzMyIDcuOTAwMzkgNi42Nzk2OSA3LjQ3MDcgNi42Nzk2OUg1LjI0NDE0Wk03LjExOTE0IDIuOTI5NjlDNi42ODk0NSAyLjkyOTY5IDYuMzI4MTIgMi43ODMyIDYuMDM1MTYgMi40OTAyM0M1Ljc2MTcyIDIuMTk3MjcgNS42MjUgMS44NTU0NyA1LjYyNSAxLjQ2NDg0QzUuNjI1IDEuMDc0MjIgNS43NjE3MiAwLjczMjQyMiA2LjAzNTE2IDAuNDM5NDUzQzYuMzI4MTIgMC4xNDY0ODQgNi42ODk0NSAwIDcuMTE5MTQgMEg5LjM0NTdDOS43NzUzOSAwIDEwLjEyNyAwLjE0NjQ4NCAxMC40MDA0IDAuNDM5NDUzQzEwLjY5MzQgMC43MzI0MjIgMTAuODM5OCAxLjA3NDIyIDEwLjgzOTggMS40NjQ4NEMxMC44Mzk4IDEuODU1NDcgMTAuNjkzNCAyLjE5NzI3IDEwLjQwMDQgMi40OTAyM0MxMC4xMjcgMi43ODMyIDkuNzc1MzkgMi45Mjk2OSA5LjM0NTcgMi45Mjk2OUg3LjExOTE0WiIgZmlsbD0iYmxhY2siLz48L3N2Zz4K"};</script><script>window.__BIAS_MUSIC__=true;</script><script src="../data-main.js"></script><script src="../data-hub.js"></script><script src="../data-album.js"></script><script src="../data-films.js"></script><script src="../data-people.js"></script><script src="../data-book.js"></script><script src="../data-books.js"></script><script src="../data-book7.js"></script><script src="../data-films3d.js"></script>
+<script>(() => {
+'use strict';
+const D = window.__BIAS_DATA__;
+const W = 393, H = 852;
+
+/* ---------- easing ---------- */
+function bez(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = t => ((ax * t + bx) * t + cx) * t, sy = t => ((ay * t + by) * t + cy) * t, dx = t => (3 * ax * t + 2 * bx) * t + cx;
+  return p => {
+    if (p <= 0) return 0; if (p >= 1) return 1;
+    let t = p;
+    for (let i = 0; i < 8; i++) { const e = sx(t) - p, d = dx(t); if (Math.abs(e) < 1e-6) break; if (Math.abs(d) < 1e-6) break; t -= e / d; }
+    if (t < 0 || t > 1) { let lo = 0, hi = 1; t = p; for (let i = 0; i < 30; i++) { const v = sx(t); if (Math.abs(v - p) < 1e-6) break; if (v < p) lo = t; else hi = t; t = (lo + hi) / 2; } }
+    return sy(t);
+  };
+}
+const NAMED = {
+  LINEAR: [0, 0, 1, 1], EASE_IN: [0.42, 0, 1, 1], EASE_OUT: [0, 0, 0.58, 1], EASE_IN_AND_OUT: [0.42, 0, 0.58, 1],
+  EASE_IN_BACK: [0.3, -0.05, 0.7, -0.5], EASE_OUT_BACK: [0.45, 1.45, 0.8, 1], EASE_IN_AND_OUT_BACK: [0.7, -0.4, 0.4, 1.4],
+  GENTLE: [0.25, 1.1, 0.4, 1], QUICK: [0.2, 1.05, 0.3, 1], BOUNCY: [0.3, 1.6, 0.5, 1], SLOW: [0.35, 1, 0.45, 1]
+};
+const ezCache = new Map();
+function easeFn(ez, span) {
+  if (!ez) return x => x;
+  if (ez === 'HOLD') return null;
+  const key = JSON.stringify(ez) + (Array.isArray(ez) && ez[0] === 'S' ? '|' + span : '');
+  if (ezCache.has(key)) return ezCache.get(key);
+  let f;
+  if (Array.isArray(ez) && ez[0] === 'S') {
+    const [, m, k, c] = ez; const w0 = Math.sqrt(k / m), z = c / (2 * Math.sqrt(k * m));
+    f = p => { const t = p * span; if (p >= 1) return 1; if (z < 1) { const wd = w0 * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t)); } return 1 - Math.exp(-w0 * t) * (1 + w0 * t); };
+  } else if (Array.isArray(ez)) f = bez(...ez);
+  else f = bez(...(NAMED[ez] || NAMED.EASE_IN_AND_OUT));
+  ezCache.set(key, f); return f;
+}
+
+/* ---------- values ---------- */
+const hexRgba = h => { h = h.replace('#', ''); const n = parseInt(h.slice(0, 6), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255, h.length > 6 ? parseInt(h.slice(6, 8), 16) / 255 : 1]; };
+function lerpV(a, b, p) {
+  if (typeof a === 'number') return a + (b - a) * p;
+  if (Array.isArray(a)) return [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p];
+  if (typeof a === 'string') { const A = hexRgba(a), B = hexRgba(b); return A.map((v, i) => v + (B[i] - v) * p); }
+  return p < 1 ? a : b;
+}
+function norm(v) { return typeof v === 'string' ? hexRgba(v) : v; }
+function sample(kfs, t) {
+  if (t <= kfs[0][0]) return norm(kfs[0][1]);
+  const last = kfs[kfs.length - 1]; if (t >= last[0]) return norm(last[1]);
+  let i = 1; while (i < kfs.length && kfs[i][0] <= t) i++;
+  const a = kfs[i - 1], b = kfs[i]; const span = b[0] - a[0];
+  const f = easeFn(b[2], span); if (!f) return norm(a[1]);
+  return lerpV(a[1], b[1], f((t - a[0]) / span));
+}
+const rgbaStr = c => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${c[3].toFixed(3)})`;
+
+/* ---------- building ---------- */
+function mk(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+function place(el, x, y, w, h) { Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); }
+
+class Screen {
+  constructor(key) {
+    this.key = key; this.data = D.screens[key]; this.anims = []; this.t = 0;
+    const root = this.root = mk('div', 'screen');
+    root.style.backgroundImage = `url(${this.data.assets[this.data.bg]})`;
+    this.byName = {}; this.byId = {};
+    for (const n of this.data.tree) this.build(n, root, [0, 0]);
+  }
+  asset(i) { return this.data.assets[i]; }
+  reg(el, n, extra) { this.byId[n.i] = el; (this.byName[n.nm] = this.byName[n.nm] || []).push(el); if (n.t || (extra && extra.force)) this.anims.push(Object.assign({ el, n }, extra || {})); }
+  leafEl(n, parentOrigin) {
+    const rb = n.rb || n.b; const el = mk('div', 'n');
+    place(el, rb[0] - parentOrigin[0], rb[1] - parentOrigin[1], rb[2], rb[3]);
+    const cx = n.b[0] + n.b[2] / 2 - rb[0], cy = n.b[1] + n.b[3] / 2 - rb[1];
+    el.style.transformOrigin = `${cx}px ${cy}px`;
+    const src = this.asset(n.a);
+    if (src.startsWith('<svg')) { el.innerHTML = src; const s = el.firstElementChild; s.setAttribute('width', '100%'); s.setAttribute('height', '100%'); s.setAttribute('preserveAspectRatio', 'none'); }
+    else { const img = mk('img'); img.src = src; img.draggable = false; if (n.fit) img.style.objectFit = n.fit; el.appendChild(img); }
+    el.style.opacity = n.o;
+    return el;
+  }
+  build(n, parent, po) {
+    if (n.mk) return; // masks are applied by their group
+    if (this.key === 'films' && n.nm === 'Text spin') return this.buildTextSpin(n, parent, po);
+    if (this.key === 'films' && n.nm === 'Photo spin') return this.buildPhotoSpin(n, parent, po);
+    if (!n.c) { const el = this.leafEl(n, po); parent.appendChild(el); this.reg(el, n, this.svgExtra(n, el)); return el; }
+    const el = mk('div', 'n'); place(el, n.b[0] - po[0], n.b[1] - po[1], n.b[2], n.b[3]);
+    el.style.transformOrigin = '50% 50%'; el.style.opacity = n.o;
+    if (n.cl) el.style.overflow = 'hidden';
+    if (n.self !== undefined) { const bg = mk('img', 'selfbg'); bg.src = this.asset(n.self); bg.draggable = false; el.appendChild(bg); }
+    else if (n.bgf && n.bgf[0] && n.bgf[0][0] === '#') el.style.background = n.bgf[0];
+    if (n.nm === 'Text cylinder' || n.nm === 'Photo cylinder') { el.style.perspective = '320px'; el.style.perspectiveOrigin = '50% 50%'; }
+    parent.appendChild(el);
+    const extra = {};
+    if (n.fx && n.fx.length) { extra.fx = n.fx[0]; extra.force = true; }
+    let inner = el;
+    if (n.m) {
+      const mnode = n.c.find(c => c.mk);
+      const trim = mnode && mnode.t && (mnode.t.PATH_TRIM_END || mnode.t.PATH_TRIM_START);
+      if (trim) { this.buildSvgMask(n, mnode, el); this.reg(el, n, extra); return el; }
+      inner = mk('div', 'n'); place(inner, 0, 0, n.b[2], n.b[3]); el.appendChild(inner);
+      if (mnode) this.anims.push({ el: inner, n: mnode, clip: true, origin: n.b });
+    }
+    this.reg(el, n, extra);
+    for (const c of n.c) this.build(c, inner, [n.b[0], n.b[1]]);
+    return el;
+  }
+  svgExtra(n, el) {
+    if (!n.t || (!n.t.fills && !n.t.strokes)) return undefined;
+    const svg = el.querySelector('svg'); if (!svg) return undefined;
+    const pick = (attr, orig) => { if (!orig) return []; const o = orig.slice(0, 7).toLowerCase(); return [...svg.querySelectorAll(`[${attr}]`)].filter(e => (e.getAttribute(attr) || '').toLowerCase() === o || (o === '#000000' && e.getAttribute(attr) === 'black') || (o === '#ffffff' && e.getAttribute(attr) === 'white')); };
+    return { fillEls: pick('fill', n.ff && n.ff[0]), strokeEls: pick('stroke', n.sf && n.sf[0]) };
+  }
+  buildSvgMask(n, mnode, el) {
+    const NS = 'http://www.w3.org/2000/svg'; const id = 'm' + Math.random().toString(36).slice(2);
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', n.b[2]); svg.setAttribute('height', n.b[3]); svg.style.overflow = 'visible'; svg.style.position = 'absolute'; svg.style.left = 0; svg.style.top = 0;
+    const defs = document.createElementNS(NS, 'defs'); const mask = document.createElementNS(NS, 'mask'); mask.setAttribute('id', id); mask.setAttribute('maskUnits', 'userSpaceOnUse');
+    mask.setAttribute('x', -500); mask.setAttribute('y', -500); mask.setAttribute('width', 2000); mask.setAttribute('height', 2000);
+    const g = document.createElementNS(NS, 'g'); const mb = mnode.b;
+    const tmp = document.createElement('div'); tmp.innerHTML = this.asset(mnode.a); const ms = tmp.querySelector('svg');
+    const sw = +ms.getAttribute('width'), sh = +ms.getAttribute('height');
+    g.setAttribute('transform', `translate(${mb[0] - n.b[0] - (sw - mb[2]) / 2},${mb[1] - n.b[1] - (sh - mb[3]) / 2})`);
+    const paths = [];
+    for (const ch of [...ms.childNodes]) { if (ch.nodeType !== 1) continue; g.appendChild(ch); }
+    g.querySelectorAll('path,line,polyline,ellipse,rect,circle').forEach(p => { if (p.getAttribute('stroke')) { p.setAttribute('stroke', '#fff'); p.setAttribute('pathLength', '1'); p.setAttribute('stroke-dasharray', '1 1'); paths.push(p); } if (p.getAttribute('fill') && p.getAttribute('fill') !== 'none') p.setAttribute('fill', '#fff'); });
+    mask.appendChild(g); defs.appendChild(mask); svg.appendChild(defs);
+    const content = document.createElementNS(NS, 'g'); content.setAttribute('mask', `url(#${id})`); svg.appendChild(content);
+    for (const c of n.c) {
+      if (c.mk) continue;
+      const crb = c.rb || c.b;
+      if (c.c) continue; // nested containers inside a trim mask are not used in this file
+      const im = document.createElementNS(NS, 'image'); im.setAttribute('href', this.asset(c.a)); im.setAttribute('x', crb[0] - n.b[0]); im.setAttribute('y', crb[1] - n.b[1]); im.setAttribute('width', crb[2]); im.setAttribute('height', crb[3]); im.setAttribute('preserveAspectRatio', 'none'); content.appendChild(im);
+    }
+    el.appendChild(svg);
+    this.anims.push({ el, n: mnode, trimPaths: paths });
+  }
+  buildTextSpin(n, parent, po) {
+    const F = D.films3d; const spin = mk('div', 'n'); place(spin, n.b[0] - po[0], n.b[1] - po[1], n.b[2], n.b[3]);
+    spin.style.transformStyle = 'preserve-3d'; spin.style.transformOrigin = '50% 50%'; parent.appendChild(spin);
+    for (const r of F.rows) {
+      const row = mk('div', 'n'); place(row, r.x, r.y, r.w, r.h); row.style.transformStyle = 'preserve-3d'; row.style.transform = `rotateY(${r.ry}deg)`; row.style.transformOrigin = '50% 50%';
+      const L = r.l; const le = mk('div', 'n'); place(le, L.x, L.y, L.w, L.h);
+      le.style.transformOrigin = L.ou === 'PIXELS' ? `${L.ox}px ${L.oy}px` : `${L.ox}% ${L.oy}%`;
+      le.style.transform = `translateZ(${L.tz}px)`; if (!L.bf) le.style.backfaceVisibility = 'hidden';
+      const img = mk('img'); img.src = F.assets[L.a]; img.draggable = false; le.appendChild(img); row.appendChild(le); spin.appendChild(row);
+    }
+    this.reg(spin, n, { force: true });
+    return spin;
+  }
+  buildPhotoSpin(n, parent, po) {
+    const F = D.films3d; const spin = mk('div', 'n'); place(spin, n.b[0] - po[0], n.b[1] - po[1], n.b[2], n.b[3]);
+    spin.style.transformStyle = 'preserve-3d'; spin.style.transformOrigin = '50% 50%'; parent.appendChild(spin);
+    const find = id => { let f = null; const walk = x => { if (x.i === id) f = x; (x.c || []).forEach(walk); }; walk(n); return f; };
+    for (const p of F.photos) {
+      const pn = find(p.id) || { i: p.id, nm: p.nm, b: [p.x, p.y, p.w, p.h], o: 1 };
+      const pe = mk('div', 'n'); place(pe, p.x, p.y, p.w, p.h); pe.style.transformStyle = 'preserve-3d'; pe.style.transformOrigin = '50% 50%';
+      const ie = mk('div', 'n'); place(ie, 0, 0, p.img.w, p.img.h); ie.style.transform = `translateZ(${p.img.tz}px)`; if (!p.img.bf) ie.style.backfaceVisibility = 'hidden';
+      const img = mk('img', 'filmphoto'); img.src = F.assets[p.img.a]; img.draggable = false; ie.appendChild(img); pe.appendChild(ie); spin.appendChild(pe);
+      const imn = find(p.img.id); ie.style.opacity = imn ? imn.o : p.img.o;
+      if (pn.t) this.anims.push({ el: pe, n: pn });
+      if (imn && imn.t) this.anims.push({ el: ie, n: imn, baseTf: `translateZ(${p.img.tz}px)` });
+    }
+    this.reg(spin, n, { force: true });
+    return spin;
+  }
+  apply(t) {
+    this.t = t;
+    for (const a of this.anims) {
+      if (a.gate) { // tag's own motion: only while that tag is hovered, restarting from the hover
+        const hs = a.gate.hoverStart; const T = hs ? ((performance.now() - hs) / 1000) % a.gateLoop : 0;
+        this.applyOne(a, hs ? a.gateT0 + T : -1); continue;
+      }
+      this.applyOne(a, a.clock === 'write' ? (this.tWrite || 0) : (a.clock === 'real' && this.tReal != null) ? this.tReal : t);
+    }
+  }
+  applyOne(a, t) {
+    {
+      const n = a.n, tr = n.t || {};
+      if (a.clip) { // rect mask → clip-path
+        const b = n.b; let tx = 0, ty = 0;
+        if (tr.TRANSLATION_XY) { const v = sample(tr.TRANSLATION_XY, t); tx = v[0]; ty = v[1]; }
+        if (tr.TRANSLATION_X) tx = sample(tr.TRANSLATION_X, t); if (tr.TRANSLATION_Y) ty = sample(tr.TRANSLATION_Y, t);
+        const w = tr.WIDTH ? sample(tr.WIDTH, t) : b[2], h = tr.HEIGHT ? sample(tr.HEIGHT, t) : b[3];
+        const l = b[0] + tx - a.origin[0], tp = b[1] + ty - a.origin[1];
+        a.el.style.clipPath = `polygon(${l}px ${tp}px, ${l + w}px ${tp}px, ${l + w}px ${tp + h}px, ${l}px ${tp + h}px)`;
+        return;
+      }
+      if (a.trimPaths) { const e = tr.PATH_TRIM_END ? sample(tr.PATH_TRIM_END, t) : 1, s = tr.PATH_TRIM_START ? sample(tr.PATH_TRIM_START, t) : 0; for (const p of a.trimPaths) { p.setAttribute('stroke-dasharray', `${Math.max(0, e - s)} 2`); p.setAttribute('stroke-dashoffset', `${-s}`); } return; }
+      let lx = 0, ly = 0, rot = 0, sx = 1, sy = 1, ry = 0, rx = 0;
+      if (tr.TRANSLATION_XY) { const v = sample(tr.TRANSLATION_XY, t); lx = v[0]; ly = v[1]; }
+      if (tr.TRANSLATION_X) lx = sample(tr.TRANSLATION_X, t); if (tr.TRANSLATION_Y) ly = sample(tr.TRANSLATION_Y, t);
+      if (tr.ROTATION) rot = sample(tr.ROTATION, t);
+      if (tr.SCALE_XY) { const v = sample(tr.SCALE_XY, t); if (Array.isArray(v)) { sx = v[0]; sy = v[1]; } else sx = sy = v; }
+      if (tr.SCALE_X) sx = sample(tr.SCALE_X, t); if (tr.SCALE_Y) sy = sample(tr.SCALE_Y, t);
+      if (tr.TRANSFORM_3D_ROTATION_Y) ry = sample(tr.TRANSFORM_3D_ROTATION_Y, t);
+      if (tr.TRANSFORM_3D_ROTATION_X) rx = sample(tr.TRANSFORM_3D_ROTATION_X, t);
+      const gx = lx, gy = ly; // Figma motion translation is in screen (parent) axes
+      let tf = '';
+      if (gx || gy) tf += `translate(${gx}px,${gy}px) `;
+      if (rot) tf += `rotate(${-rot}deg) `;
+      if (rx) tf += `rotateX(${rx}deg) `;
+      if (ry) tf += `rotateY(${ry}deg) `;
+      if (sx !== 1 || sy !== 1) { if (sx !== sy && n.r) tf += `rotate(${-n.r}deg) scale(${sx},${sy}) rotate(${n.r}deg) `; else tf += `scale(${sx},${sy}) `; }
+      if (a.baseTf) tf += a.baseTf;
+      a.el.style.transform = tf; if (!a.wc) { if (a.el.style.transformStyle !== 'preserve-3d' && this.key !== 'album') a.el.style.willChange = 'transform'; a.wc = 1; }
+      if (tr.OPACITY) { const op = sample(tr.OPACITY, t); a.el.style.opacity = op; a.el.style.visibility = op < 0.004 ? 'hidden' : ''; } // fully transparent layers aren't drawn at all (Safari left hairlines of hidden album boxes)
+      if (tr.WIDTH) a.el.style.width = sample(tr.WIDTH, t) + 'px';
+      if (tr.HEIGHT) a.el.style.height = sample(tr.HEIGHT, t) + 'px';
+      if (a.fillEls && tr.fills && tr.fills['0']) { const col = sample(tr.fills['0'], t); for (const e of a.fillEls) { e.setAttribute('fill', `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`); e.setAttribute('fill-opacity', col[3]); } }
+      if (a.strokeEls && tr.strokes && tr.strokes['0']) { const col = sample(tr.strokes['0'], t); for (const e of a.strokeEls) { e.setAttribute('stroke', `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`); e.setAttribute('stroke-opacity', col[3]); } }
+      if (a.fx) {
+        const fx = a.fx; let r = fx.r, col = fx.c ? hexRgba(fx.c) : [0, 0, 0, 0.25];
+        const et = tr.effects && tr.effects['0'];
+        if (et && et.RADIUS) r = sample(et.RADIUS, t); if (et && et.COLOR) col = sample(et.COLOR, t);
+        if (fx.ty === 'DROP_SHADOW' || fx.ty === 'INNER_SHADOW') a.el.style.filter = col[3] > 0.001 && r > 0 ? `drop-shadow(${fx.x}px ${fx.y}px ${r / 2}px ${rgbaStr(col)})` : 'none';
+        else if (fx.ty === 'LAYER_BLUR') a.el.style.filter = `blur(${r / 2}px)`;
+      }
+    }
+  }
+}
+
+/* ---------- app ---------- */
+const app = document.getElementById('stage');
+const screens = {};
+const S = k => screens[k] || (screens[k] = new Screen(k));
+const LOOP = { hub: [0, D.screens.hub.dur], album: [0, D.screens.album.dur], films: [0, D.screens.films.dur], book: [3.2, D.screens.book.dur], books: [0, 2], book7: [4.7, D.screens.book7.dur] };
+let cur = null, start = 0, paused = false, manualT = null;
+
+const EDGE = { main: ['#fcff02', '#fffffe'], hub: ['#fcff02', '#fffffe'], album: ['#ffffff', '#ffffff'], films: ['#ffffff', '#ffffff'], people: ['#fcff02', '#fffffe'], books: ['#fcff02', '#fffffe'], book7: ['#ffffff', '#ffffff'] };
+// thin fixed strips on the top and bottom edges: Safari tints the status-bar area and the bottom toolbar from them
+const edgeTop = document.createElement('div'), edgeBot = document.createElement('div');
+edgeTop.style.cssText = 'position:fixed;left:0;right:0;top:0;height:12px;z-index:100;pointer-events:none';
+edgeBot.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:12px;z-index:100;pointer-events:none';
+document.body.append(edgeTop, edgeBot);
+const edgeCv = {};
+// colour of the screen's own background exactly where the phone's top and bottom edges cut it
+function edgeSample(key, cb) {
+  const sd = D.screens[key]; if (!sd) return;
+  const go = c => { const vh = innerHeight, k = H / (stageBox[1] - stageBox[0]); const yT = Math.max(0, Math.min(H - 1, Math.round((0 - stageBox[0]) * k + 6 * k))), yB = Math.max(0, Math.min(H - 1, Math.round((vh - stageBox[0]) * k - 6 * k)));
+    const px = y => { const d = c.getImageData(0, y, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; }; cb(px(yT), px(yB)); };
+  if (edgeCv[key]) return go(edgeCv[key]);
+  const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 4; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 4, H); edgeCv[key] = x; go(x); }; im.src = sd.assets[sd.bg];
+}
+function edgeColor(key) {
+  const [t, b] = EDGE[key] || ['#ffffff', '#ffffff'];
+  edgeTop.style.backgroundColor = t; edgeBot.style.backgroundColor = b;
+  if (document.body.classList.contains('phone')) edgeSample(key, (ct, cb) => { if (cur && cur.key === key) { edgeTop.style.backgroundColor = ct; edgeBot.style.backgroundColor = cb; } });
+  // the strip under the status bar / Dynamic Island takes the screen's top colour, the bottom strip its bottom colour
+  const he = document.documentElement.style; he.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) no-repeat fixed`; he.backgroundColor = t; app.style.backgroundColor = 'transparent'; // anything outside the page (behind Safari's bottom bar) takes the bottom colour
+  if (document.body.classList.contains('phone')) { const sd = D.screens[key], bgu = sd && sd.assets[sd.bg]; document.body.style.background = (bgu ? `url(${bgu}) 0 ${stageBox[0]}px / 100% ${stageBox[1] - stageBox[0]}px no-repeat, ` : '') + `linear-gradient(${t} 0px, ${t} ${stageBox[0] + 1}px, ${b} ${stageBox[1] - 1}px, ${b} 100%)`; document.body.style.minHeight = '100lvh'; }
+  else { document.body.style.background = ''; document.body.style.minHeight = ''; }
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t);
+}
+function show(key, fade = 0.5) {
+  edgeColor(key); if (typeof SFX !== 'undefined') SFX.ambLevel(key === 'main' || key === 'hub' ? 1 : 0.35);
+  const next = S(key); const prev = cur;
+  if (key === 'album') albumReset(next);
+  if (next.zoomReset) next.zoomReset();
+  if (key === 'books' && prev && prev.key !== 'book7' && next.panReset) next.panReset();
+  if (key === 'main') { introReset(); if (show.home) { intro.st = 'cat'; intro.t = T_END; show.home = false; } }
+  next.apply(0);
+  next.root.style.transition = 'none'; next.root.style.opacity = fade ? 0 : 1; next.root.style.pointerEvents = 'auto';
+  app.appendChild(next.root); void next.root.offsetWidth;
+  if (prev && prev !== next) {
+    prev.root.style.pointerEvents = 'none';
+    // old page leaves first, so nothing from it shows through the new one
+    if (fade) { prev.root.style.transition = `opacity ${fade * 0.45}s ease-in`; prev.root.style.opacity = 0; }
+    if (!fade) { prev.root.style.transition = 'none'; prev.root.style.opacity = 0; }
+    setTimeout(() => { if (prev !== cur && prev.root.parentNode) { prev.root.remove(); prev.root.style.opacity = 1; prev.root.style.transition = 'none'; } }, fade * 1000 + 80);
+  }
+  if (fade) { next.root.style.transition = `opacity ${fade * 0.6}s ease-out ${fade * 0.4}s`; next.root.style.opacity = 1; }
+  cur = next; if (next.peopleReset) next.peopleReset(); if (next.filmsReset) next.filmsReset(); if (document.body.classList.contains('phone')) fit(); start = performance.now() + (fade ? fade * 400 : 0) - (START_AT[key] || 0) * 1000;
+}
+const START_AT = { book7: 1.45 };
+function goHome() { show.home = true; show('main'); }
+function screenTime(key, raw) {
+  const d = D.screens[key].dur, L = LOOP[key];
+  if (!L || raw <= d) return Math.min(raw, d);
+  const span = L[1] - L[0]; return L[0] + ((raw - d) % span);
+}
+
+/* ---------- sound cues inside the Figma motions (taps in the motion, PEOPLE colour shuffles) ---------- */
+const CUES = (() => {
+  const PENTA = [880, 987.77, 1108.73, 1318.51, 1479.98, 1760];
+  const C = { films: [[0.45, () => SFX.tick(0.3, 1700)]], album: [
+    // the ring spins in on entry (40° → 0°, easing out): turntable clicks that slow down
+    ...[0.05, 0.16, 0.29, 0.45, 0.65, 0.9, 1.22].map((t, i) => [t, () => SFX.tick(0.2 - i * 0.015, 1500 - i * 60)]),
+    [1.65, () => SFX.tick(0.3, 1700)],                 // the cover is tapped
+    [1.8, () => SFX.spread(0.85, 0.3)],                 // covers spread from the ring into the cross
+    // each album's info box: slides in with a soft note, slides away with a paper swish
+    ...[2.6, 6.25, 9.95, 14.65, 18.35].map((t, i) => [t, () => SFX.tok([880, 987.77, 1108.73, 1318.51, 1479.98][i], 0.28)]),
+    ...[4.95, 8.65, 12.35, 17.05, 20.75].map(t => [t, () => SFX.swish(0.12)]),
+    [6.55, () => SFX.sparkle(1318.5, 0.2)],             // SOTY!!!
+    [23.05, () => SFX.pop(0.4, 0.8)]                    // covers fold back
+  ], book7: [
+    [2.9, () => SFX.tick(0.3, 1700)],                                   // the tap
+    [2.92, () => SFX.unfold(1.75, 0.11)],                                // the pages spill down and open
+    ...[3.1, 3.4, 3.75, 4.15].map((t, i) => [t, () => SFX.tick(0.16, [1318.51, 1108.73, 987.77, 880][i])]), // page flicks
+    [3.47, () => SFX.unfold(1.0, 0.12, false)],                          // the band rolls out from the right
+    [4.47, () => { SFX.tok(1108.73, 0.32); setTimeout(() => SFX.tok(1479.98, 0.28), 90); }] // and settles
+  ] };
+  // PEOPLE: a soft note each time a letter/figure jumps to a new cell (its position changes), in time with the hop
+  const NOTES = [440, 493.88, 554.37, 659.26, 739.99, 880];
+  const hops = [];
+  const walk = (n, idx) => { const tr = (n.t || {}).TRANSLATION_XY;
+    if (tr && n.i !== '77:58') { let prev; tr.forEach(kf => { const v = JSON.stringify(kf[1]); if (prev !== undefined && v !== prev) hops.push([kf[0], idx]); prev = v; }); }
+    (n.c || []).forEach((c, j) => walk(c, idx * 7 + j)); };
+  if (D.screens.people) D.screens.people.tree.forEach((n, i) => walk(n, i));
+  hops.sort((x, y) => x[0] - y[0]);
+  C.people = []; let lastT = -1, inWin = 0;
+  for (const [t, idx] of hops) {
+    if (t - lastT < 0.06) { if (++inWin > 2) continue; } else inWin = 0;   // a few hops at once make a small chord, not a pile-up
+    lastT = t; const f = NOTES[Math.abs(idx) % NOTES.length];
+    C.people.push([t, () => SFX.drop(f, 0.05)]);
+  }
+  // the wink at the end: eye closes, then the star twinkles
+  C.people.push([7.78, () => SFX.tick(0.12, 880)], [8.12, () => SFX.wink(0.1)]);
+  C.people.sort((a, b) => a[0] - b[0]);
+  return C;
+})();
+let cuePrev = { key: null, t: 0 };
+function runCues(key, t) {
+  const list = CUES[key]; if (!list) { cuePrev = { key, t }; return; }
+  if (cuePrev.key !== key) { cuePrev = { key, t }; return; }
+  const p = cuePrev.t; cuePrev.t = t;
+  if (t >= p) { for (const [ct, f] of list) if (ct > p && ct <= t) f(); }
+  else { const L = LOOP[key] || [0, 0]; for (const [ct, f] of list) if (ct > p || (ct >= L[0] && ct <= t)) f(); }
+}
+
+/* ---------- MUSIC version: each album plays its song's preview (Apple Music's official 30-second previews) ---------- */
+const MUSIC = !!window.__BIAS_MUSIC__;
+const SONGS = [ // in the order the albums appear
+  { q: ['Snow Strippers Know My Name', 'Know My Name Snow Strippers'], must: 'know my name' },
+  { q: ['100 gecs Doritos & Fritos', 'Doritos Fritos 100 gecs'], must: 'doritos' },
+  { q: ['Jockstrap Acid', 'Acid Jockstrap'], must: 'acid' },
+  { q: ['Perfect Pinterest Garden Ninajirachi underscores', 'Porter Robinson Perfect Pinterest Garden'], must: 'pinterest' },
+  { q: ['Cobrah Only Fire Sweat It Out', 'SWEAT IT OUT Cobrah'], must: 'sweat it out' }
+];
+const music = { el: null, idx: -1, urls: [], want: -1 };
+function silentWav() { // a 0.1 s silent WAV, made on the spot
+  const n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+if (MUSIC) {
+  music.el = new Audio(); music.el.loop = true; music.el.preload = 'auto'; music.el.playsInline = true;
+  // phones only let audio start from a touch: prime the player on the first one
+  addEventListener('pointerup', function prime() { removeEventListener('pointerup', prime); const a = music.el; a.src = silentWav(); a.play().then(() => a.pause()).catch(() => {}); }, { passive: true });
+  // look up each preview once (JSONP — the Search API is meant to be called straight from the page)
+  SONGS.forEach((song, i) => {
+    let tries = 0;
+    const ask = () => {
+      const q = song.q[tries]; if (!q) return; const cb = '__bias_song' + i + '_' + tries;
+      window[cb] = res => { delete window[cb];
+        const hit = (res.results || []).find(r => r.previewUrl && (r.trackName || '').toLowerCase().includes(song.must));
+        if (hit) { music.urls[i] = hit.previewUrl; if (music.want === i) playSong(i); } else { tries++; ask(); } };
+      const sc = document.createElement('script'); sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=10&country=KR&callback=${cb}`;
+      sc.onerror = () => { tries++; ask(); }; document.head.appendChild(sc);
+    };
+    ask();
+  });
+}
+function playSong(i) {
+  music.want = i; const a = music.el; if (!a) return;
+  if (i < 0) { if (!a.paused) a.pause(); music.idx = -1; SFX.ambLevel(cur && (cur.key === 'main' || cur.key === 'hub') ? 1 : 0.35); return; }
+  if (music.idx === i && !a.paused) return;
+  const url = music.urls[i]; if (!url) return;
+  music.idx = i; a.src = url; a.currentTime = 0; a.play().catch(() => {});
+  SFX.ambLevel(0.0001); // the music steps aside while a song plays
+}
+if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n'); cr.textContent = '♪ 30초 미리듣기 · Apple Music';
+  cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5'; al.root.appendChild(cr); }, 0);
+const BOXWIN = []; // [in, out] of each album's info box on the album timeline
+if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147203957/.test(n.nm) && n.t && n.t.OPACITY) { const k = n.t.OPACITY; BOXWIN.push([k[0][0], k[3][0]]); }
+BOXWIN.sort((a, b) => a[0] - b[0]);
+function musicTick() {
+  if (!MUSIC) return;
+  if (!cur || cur.key !== 'album' || album.mode === 'ring') { if (music.want !== -1 || (music.el && !music.el.paused)) playSong(-1); return; }
+  const t = album.mode === 'play' ? cur.t : album.t;
+  const i = BOXWIN.findIndex(([a, b]) => t >= a - 0.2 && t <= b + 0.6);
+  if (i >= 0 && i !== music.want) playSong(i);
+}
+function frame(now) {
+  if (cur && !paused) {
+    const raw = manualT !== null ? manualT : (now - start) / 1000;
+    if (cur.key === 'main') { introTick(cur, raw); }
+    else if (cur.key === 'album' && album.mode === 'ring') cur.apply(RING_T);
+    else if (cur.key === 'album' && album.mode === 'hold') { albumTick(); cur.apply(album.t); }
+    else { const st = screenTime(cur.key, Math.max(0, raw)); if (cur.key !== 'album' || album.mode === 'play') runCues(cur.key, st); else cuePrev.key = null; cur.apply(st); }
+  }
+  musicTick();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- BOOKS: drag the desk around, tap a number to open the book ---------- */
+function hookBooks(scr) {
+  const root = scr.root, pan = mk('div', 'pan'); pan.style.cssText = 'position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0';
+  const label = scr.byName['Group 17'] && scr.byName['Group 17'][0]; // BOOK label stays put
+  for (const el of [...root.children]) if (el !== label && !el.classList.contains('back') && !el.classList.contains('backchip')) pan.appendChild(el);
+  root.insertBefore(pan, root.firstChild);
+  if (label) { label.style.zIndex = 30; }
+  const nodes = D.screens.books.tree.filter(n => n.nm !== 'Group 17'); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const n of nodes) { x0 = Math.min(x0, n.rb[0]); y0 = Math.min(y0, n.rb[1]); x1 = Math.max(x1, n.rb[0] + n.rb[2]); y1 = Math.max(y1, n.rb[1] + n.rb[3]); }
+  const M = 150;
+  const P = scr.pan = { x: 0, y: 0, s: 1, vx: 0, vy: 0, down: null };
+  const lim = () => ({ minX: W - (x1 + M) * P.s, maxX: -(x0 - M) * P.s, minY: H - (y1 + M) * P.s, maxY: -(y0 - M) * P.s });
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rubber = (v, a, b) => v < a ? a - (a - v) * 0.35 : v > b ? b + (v - b) * 0.35 : v;
+  const draw = () => { pan.style.transform = `translate3d(${P.x}px,${P.y}px,0) scale(${P.s})`; };
+  for (const n of nodes) if (n.link) { const el = scr.byId[n.i]; if (el) { el.classList.add('hit', 'num'); } }
+  if (label) label.classList.add('hit', 'num', 'lbl');
+  const b7 = scr.byId['214:117']; if (b7) b7.classList.add('still');
+  const sc = () => root.getBoundingClientRect().width / W;
+  const local = (cx, cy) => { const r = root.getBoundingClientRect(), k = r.width / W; return [(cx - r.left) / k, (cy - r.top) / k]; };
+  const zoomAt = (mx, my, ns) => { ns = clamp(ns, 1, 3); if (Math.abs(ns - P.s) > 0.002) zoomSound(ns > P.s ? 1 : -1); P.x = mx - (mx - P.x) * ns / P.s; P.y = my - (my - P.y) * ns / P.s; P.s = ns; draw(); };
+  const pts = new Map(); let pinch = null;
+  root.addEventListener('pointerdown', e => {
+    if (cur !== scr || e.target.closest('.backchip,.back')) return; e.preventDefault();
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    root.setPointerCapture && root.setPointerCapture(e.pointerId);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: P.s }; P.down = null; return; }
+    P.down = { x: e.clientX, y: e.clientY, px: P.x, py: P.y, moved: false, target: e.target.closest('.num') };
+    P.vx = P.vy = 0; P.lt = performance.now(); P.lx = e.clientX; P.ly = e.clientY;
+  });
+  root.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const [mx, my] = local((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zoomAt(mx, my, pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d); return; }
+    const d = P.down; if (!d) return; const k = sc();
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) { d.moved = true; SFX.swish(); }
+    if (!d.moved) return;
+    const L = lim();
+    P.x = rubber(d.px + (e.clientX - d.x) / k, L.minX, L.maxX); P.y = rubber(d.py + (e.clientY - d.y) / k, L.minY, L.maxY);
+    const now = performance.now(), dt = Math.max(8, now - P.lt); P.vx = (e.clientX - P.lx) / k / dt * 16; P.vy = (e.clientY - P.ly) / k / dt * 16; P.lt = now; P.lx = e.clientX; P.ly = e.clientY;
+    draw();
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; const d = P.down; P.down = null; if (!d) return; if (!d.moved && d.target) openBook7(scr); };
+  root.addEventListener('pointerup', up); root.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; P.down = null; });
+  // mouse wheel / trackpad: zoom in and out around the pointer
+  root.addEventListener('wheel', e => { if (cur !== scr) return; e.preventDefault(); const [mx, my] = local(e.clientX, e.clientY); zoomAt(mx, my, P.s * Math.exp(-e.deltaY * 0.0022)); }, { passive: false });
+  root.addEventListener('dblclick', () => { P.tz = 1; });
+  (function tick() {
+    if (P.tz) { const [mx, my] = [W / 2, H / 2]; zoomAt(mx, my, P.s + (P.tz - P.s) * 0.2); if (Math.abs(P.s - P.tz) < 0.005) P.tz = 0; }
+    if (!P.down && !pinch) {
+      P.x += P.vx; P.y += P.vy; P.vx *= 0.93; P.vy *= 0.93;
+      const L = lim(); const tx = clamp(P.x, L.minX, L.maxX), ty = clamp(P.y, L.minY, L.maxY);
+      if (tx !== P.x) { P.x += (tx - P.x) * 0.18; P.vx *= 0.5; } if (ty !== P.y) { P.y += (ty - P.y) * 0.18; P.vy *= 0.5; }
+      if (Math.abs(P.vx) > 0.01 || Math.abs(P.vy) > 0.01 || tx !== P.x || ty !== P.y) draw();
+    }
+    requestAnimationFrame(tick);
+  })();
+  scr.panReset = () => { P.x = P.y = P.vx = P.vy = 0; P.s = 1; draw(); };
+  scr.panHome = (cb) => { // glide back to the plain desk before leaving
+    const sx = P.x, sy = P.y, ss = P.s, t0 = performance.now(), dur = (Math.abs(sx) + Math.abs(sy) > 2 || ss > 1.01) ? 320 : 0;
+    if (!dur) return cb();
+    (function step() { const p = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - p, 3); P.x = sx * (1 - e); P.y = sy * (1 - e); P.s = ss + (1 - ss) * e; P.vx = P.vy = 0; draw(); if (p < 1) requestAnimationFrame(step); else cb(); })();
+  };
+}
+
+/* ---------- PEOPLE: once the motion has ended, each cell grows a little and changes colour under the finger ---------- */
+function hookPeople(scr) {
+  const COLS = [44, 107.9, 171.8, 235.69, 299.6], ROWS = [211, 298, 388.4, 478.8, 569.2, 662], SZ = 53.4;
+  const PAL = ['#8e83f8', '#7ee0bc', '#c3a1e3', '#e6fa74', '#4f8fe0', '#d2c39d']; // the site's own tag colours
+  const leaves = []; const walk = n => { if (n.c) n.c.forEach(walk); else leaves.push(n); }; D.screens.people.tree.forEach(walk);
+  const done = () => cur === scr && scr.t >= D.screens.people.dur - 0.05;
+  const all = [];
+  ROWS.forEach((y, r) => COLS.forEach((x, k) => {
+    const ns = leaves.filter(n => { const b = n.rb || n.b, cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; return b[2] < SZ + 8 && cx > x && cx < x + SZ && cy > y && cy < y + SZ; });
+    const ALLOW = { 1: [0, 1, 2], 2: [0, 1, 2, 3], 3: [1, 2, 3, 4], 4: [1, 2, 3] }; // 엘 채 & · 먼 스 클 루 · 체 크 소 엘 · 미 사 재
+    if (!(ALLOW[r] || []).includes(k)) return;
+    const els = ns.map(n => scr.byId[n.i]).filter(Boolean); if (!els.length) return;
+    const round = ns.some(n => n.nm === 'end circle');
+    // colour wash: multiplied over the cell so black lines stay black and white turns into the colour
+    const wash = mk('div', 'n'); wash.style.cssText = `position:absolute;left:${x + 1.2}px;top:${y + 1.2}px;width:${SZ - 2.4}px;height:${SZ - 2.4}px;border-radius:${round ? '50%' : '0'};mix-blend-mode:multiply;opacity:0;z-index:19;pointer-events:none;transition:opacity .3s ease, background-color .3s ease, scale .35s cubic-bezier(.34,1.56,.64,1)`;
+    scr.root.appendChild(wash);
+    const parts = [...els, wash]; all.push(...parts);
+    els.forEach(e => { e.style.transition = 'scale .35s cubic-bezier(.34,1.56,.64,1)'; });
+    const hot = mk('div', 'hit cellhot'); hot.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${SZ}px;height:${SZ}px;z-index:20;cursor:pointer`;
+    let ci = (r * 2 + k) % PAL.length, timer = null;
+    const on = () => { if (!done()) return; ci = (ci + 1 + Math.floor(Math.random() * (PAL.length - 1))) % PAL.length;
+      wash.style.backgroundColor = PAL[ci]; wash.style.opacity = '0.95'; parts.forEach(e => { e.style.scale = '1.1'; });
+      SFX.blip([440, 493.88, 554.37, 659.26, 739.99][k], 0.06); };
+    const off = () => { parts.forEach(e => { e.style.scale = ''; }); }; // the colour stays, the cell settles back
+    hot.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') on(); });
+    hot.addEventListener('pointerleave', off);
+    hot.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { on(); clearTimeout(timer); timer = setTimeout(off, 380); } });
+    scr.root.appendChild(hot);
+  }));
+  // fresh cells every time the screen is opened
+  scr.peopleReset = () => { for (const e of all) { e.style.scale = ''; if (e.style.mixBlendMode) e.style.opacity = '0'; } };
+}
+/* ---------- FILMS: tap a photo on the cylinder and just that photo comes forward, big; tap again to send it back ---------- */
+function hookFilms(scr) {
+  const root = scr.root;
+  // the photos themselves take the tap (the browser hit-tests the real 3D faces, so the photo under the finger is the one picked)
+  const photos = [...root.querySelectorAll('img.filmphoto')];
+  photos.forEach(im => { im.style.pointerEvents = 'auto'; im.style.cursor = 'zoom-in'; });
+  const box = mk('div', 'lightbox'); box.style.cssText = 'position:absolute;inset:0;z-index:80;display:none;background:rgba(255,255,255,0);transition:background-color .35s ease;pointer-events:auto';
+  const big = mk('img'); big.draggable = false; big.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:0 18px 40px rgba(0,0,0,.18);transition:transform .5s cubic-bezier(.22,1,.36,1)';
+  const x = mk('button', 'lbclose'); x.setAttribute('aria-label', '닫기');
+  x.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 2L14 14M14 2L2 14" stroke="#000" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  x.style.cssText = 'position:absolute;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s ease';
+  box.append(big, x); root.appendChild(box);
+  const k = () => root.getBoundingClientRect().width / W;
+  const toLocal = r => { const R = root.getBoundingClientRect(), s = k(); return [(r.left - R.left) / s, (r.top - R.top) / s, r.width / s, r.height / s]; };
+  let from = null, open = false, busy = false;
+  const w = 360, h = w * 150 / 250, bx = (W - w) / 2, by = 345 - h / 2;
+  x.style.left = (bx + w - 44) + 'px'; x.style.top = (by - 50) + 'px';
+  const show = im => {
+    if (open || busy) return; from = toLocal(im.getBoundingClientRect()); big.src = im.src;
+    big.style.width = w + 'px'; big.style.height = h + 'px'; big.style.transition = 'none';
+    big.style.transform = `translate(${from[0]}px,${from[1]}px) scale(${from[2] / w},${from[3] / h})`;
+    big.style.opacity = '1'; box.style.display = 'block'; void big.offsetWidth; big.style.transition = ''; box.style.backgroundColor = 'rgba(255,255,255,.86)';
+    big.style.transform = `translate(${bx}px,${by}px) scale(1)`; x.style.opacity = '1'; open = true; busy = true; setTimeout(() => busy = false, 450); SFX.pop(0.5, 1.15);
+  };
+  const hide = () => {
+    if (!open || busy) return; open = false; busy = true;
+    // fade out where it is: the cylinder has kept turning, so flying back to where it was tapped would show it in the wrong spot
+    big.style.transition = 'transform .28s ease-out, opacity .22s ease-out'; big.style.transform = `translate(${bx + w * 0.03}px,${by + h * 0.03}px) scale(0.94)`; big.style.opacity = '0';
+    box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0';
+    SFX.pop(0.45, 0.8); setTimeout(() => { busy = false; if (!open) { box.style.display = 'none'; big.style.opacity = '1'; big.style.transition = ''; } }, 320);
+  };
+  // a tap on a photo opens it (a drag doesn't)
+  let d = null;
+  photos.forEach(im => {
+    im.addEventListener('pointerdown', e => { if (cur !== scr) return; d = { x: e.clientX, y: e.clientY, im }; });
+    im.addEventListener('pointerup', e => { if (!d || d.im !== im || cur !== scr) return; const tap = Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8; d = null; if (tap) { e.stopPropagation(); show(im); } });
+  });
+  // while open, every tap stays on the overlay: the X (or anywhere around the photo) closes it, nothing reaches the cylinder
+  ['pointerdown', 'pointerup', 'click'].forEach(ev => box.addEventListener(ev, e => e.stopPropagation()));
+  x.addEventListener('click', e => { e.stopPropagation(); hide(); });
+  box.addEventListener('click', e => { if (e.target === box) hide(); });
+  scr.filmsReset = () => { open = false; busy = false; box.style.display = 'none'; big.style.opacity = '1'; box.style.backgroundColor = 'rgba(255,255,255,0)'; x.style.opacity = '0'; };
+}
+function hookZoom(scr) {
+  const root = scr.root, layer = mk('div', 'pan'); layer.style.cssText = 'position:absolute;left:0;top:0;width:393px;height:852px;transform-origin:0 0';
+  for (const el of [...root.children]) if (!el.classList.contains('back') && !el.classList.contains('backchip')) layer.appendChild(el);
+  root.insertBefore(layer, root.firstChild);
+  const Z = scr.zoom = { s: 1, x: 0, y: 0, down: null };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const fit = () => { Z.x = clamp(Z.x, W - W * Z.s, 0); Z.y = clamp(Z.y, H - H * Z.s, 0); };
+  const draw = () => { layer.style.transform = `translate3d(${Z.x}px,${Z.y}px,0) scale(${Z.s})`; };
+  const local = (cx, cy) => { const r = root.getBoundingClientRect(), k = r.width / W; return [(cx - r.left) / k, (cy - r.top) / k]; };
+  const zoomAt = (mx, my, ns) => { ns = clamp(ns, 1, 3); if (Math.abs(ns - Z.s) > 0.002) zoomSound(ns > Z.s ? 1 : -1); Z.x = mx - (mx - Z.x) * ns / Z.s; Z.y = my - (my - Z.y) * ns / Z.s; Z.s = ns; fit(); draw(); };
+  root.addEventListener('wheel', e => { if (cur !== scr) return; e.preventDefault(); const [mx, my] = local(e.clientX, e.clientY); zoomAt(mx, my, Z.s * Math.exp(-e.deltaY * 0.0022)); }, { passive: false });
+  const pts = new Map(); let pinch = null;
+  root.addEventListener('pointerdown', e => { if (e.target.closest('.backchip,.back')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); root.setPointerCapture && root.setPointerCapture(e.pointerId); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: Z.s }; } else Z.down = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y }; });
+  root.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; const [mx, my] = local((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zoomAt(mx, my, pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d); return; }
+    if (!Z.down || Z.s <= 1) return; const k = root.getBoundingClientRect().width / W;
+    Z.x = Z.down.zx + (e.clientX - Z.down.x) / k; Z.y = Z.down.zy + (e.clientY - Z.down.y) / k; fit(); draw();
+  });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; Z.down = null; };
+  root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+  root.addEventListener('dblclick', () => { if (Z.s > 1.01) zoomSound(-1); Z.s = 1; Z.x = Z.y = 0; layer.style.transition = 'transform .4s cubic-bezier(.22,1,.36,1)'; draw(); setTimeout(() => layer.style.transition = '', 450); });
+  scr.zoomReset = () => { Z.s = 1; Z.x = Z.y = 0; draw(); };
+}
+// '오옹~': one sound per zoom gesture (wheel / pinch fire many events), up when zooming in, down when zooming out
+const zs = { t: 0, dir: 0 };
+function zoomSound(dir) { const now = performance.now(); const same = dir === zs.dir && now - zs.t < 450; zs.t = now; if (same) return; zs.dir = dir; SFX.ong(dir); }
+function openBook7(books) {
+  SFX.pop(0.5, 0.9);
+  // the detail opens on the very same desk, so glide the desk back home first and switch without a cross-fade
+  show('book7', 0.45); // the desk stays exactly where it is and fades out; the detail starts on its clean white page
+}
+
+/* ---------- MAIN: scroll drives the cover → category transition ---------- */
+const T_FROM = 2.0, T_END = 4.2;
+// tap (or scroll down) plays the cover → category change at its real speed; scroll up plays it back
+const intro = { st: 'cover', t: T_FROM, last: 0 };
+function introReset() { intro.st = 'cover'; intro.t = T_FROM; intro.last = 0; }
+function introGo(dir) {
+  if (write.at === null) startWrite(true);
+  if (dir > 0 && (intro.st === 'cover' || intro.st === 'rev')) intro.st = 'fwd';
+  if (dir < 0 && (intro.st === 'cat' || intro.st === 'fwd')) intro.st = 'rev';
+}
+
+/* ---------- sound: synthesized in the browser (no files) ---------- */
+const SFX = (() => {
+  let ctx = null, out = null, echo = null, sx = null; const on = true;
+  const ac = () => {
+    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C();
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+      out = ctx.createGain(); out.gain.value = 0.9; out.connect(comp).connect(ctx.destination);
+      sx = ctx.createGain(); sx.gain.value = 0.42; const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2000; soft.Q.value = 0.5; sx.connect(soft).connect(out); // interaction sounds: low, rounded, under the music
+      // soft echo shared by the interaction sounds, like the music's
+      echo = ctx.createDelay(1); echo.delayTime.value = 0.36; const efb = ctx.createGain(); efb.gain.value = 0.32; const ew = ctx.createGain(); ew.gain.value = 0.45;
+      echo.connect(efb).connect(echo); echo.connect(ew).connect(sx); }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  // phones only allow sound after a touch: wake the audio on the first one
+  const unlock = () => { const c = ac(); if (!c) return; const b = c.createBuffer(1, 1, 22050), src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); };
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, unlock, { passive: true }));
+  const noise = (c, t, dur, vol, hp) => {
+    const n = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = n; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
+    src.connect(f).connect(g).connect(sx); src.start(t);
+  };
+
+  // one music-box tine: sine with a faint bell partial, soft attack, ringing decay, sent to the echo
+  const tine = (c, t, freq, vol, dec = 0.55, send = 0.5) => {
+    const g = c.createGain(); env(g, t, vol, 0.025, dec);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = freq; o.connect(g);
+    const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'sine'; o2.frequency.value = freq * 3.01; g2.gain.value = 0.05; o2.connect(g2).connect(g);
+    g.connect(sx); if (echo && send) { const sg = c.createGain(); sg.gain.value = send; g.connect(sg).connect(echo); }
+    o.start(t); o2.start(t); o.stop(t + dec + 0.1); o2.stop(t + dec + 0.1);
+  };
+  const KEY = [440, 493.88, 554.37, 659.26, 739.99, 880, 987.77, 1108.73, 1318.51, 1479.98, 1760, 1975.53, 2217.46]; // A major pentatonic, same as the music
+  const env = (g, t, peak, a, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  // ---- ambience: a soft dreamy pad with music-box sparkles, made live (loops forever, never repeats exactly) ----
+  let amb = null;
+  const N = m => 440 * Math.pow(2, (m - 69) / 12);
+  const CHORDS = [[57, 61, 64, 68], [54, 57, 61, 64], [50, 54, 57, 61], [52, 56, 59, 64]]; // Amaj7 · F#m7 · Dmaj7 · E
+  const SPARK = [81, 83, 85, 88, 90, 93, 95, 97];
+  function startAmb() {
+    const c = ac(); if (!c || amb) return; if (c.state !== 'running') { c.resume().then(() => { if (c.state === 'running' && !amb) { startAmb(); setLevel(pendingLevel, 1.6); } }); return; }
+    const bus = c.createGain(); bus.gain.value = 0.0001; bus.connect(out);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 850; lp.Q.value = 0.6; lp.connect(bus);
+    const lfo = c.createOscillator(), lfoG = c.createGain(); lfo.frequency.value = 0.07; lfoG.gain.value = 300; lfo.connect(lfoG).connect(lp.frequency); lfo.start();
+    const dl = c.createDelay(1), fb = c.createGain(), wet = c.createGain(); dl.delayTime.value = 0.36; fb.gain.value = 0.38; wet.gain.value = 0.5;
+    dl.connect(fb).connect(dl); dl.connect(wet).connect(bus);
+    amb = { bus, lp, dl, next: c.currentTime + 0.1, bar: 0, sparkAt: c.currentTime + 0.8, level: 1 };
+    const BAR = 4.2;
+    const tick = () => {
+      if (!amb || c.state !== 'running') return;
+      const ahead = c.currentTime + 0.6;
+      while (amb.next < ahead) { // pad chord for one bar
+        const t0 = amb.next, ch = CHORDS[amb.bar % CHORDS.length];
+        for (const m of ch) for (const det of [-7, 7]) {
+          const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = N(m); o.detune.value = det;
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.022, t0 + 1.4); g.gain.setValueAtTime(0.022, t0 + BAR - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t0 + BAR + 1.4);
+          o.connect(g).connect(amb.lp); o.start(t0); o.stop(t0 + BAR + 1.5);
+        }
+        amb.bar++; amb.next += BAR;
+      }
+      while (amb.sparkAt < ahead) { // music-box notes, now and then
+        const t0 = amb.sparkAt;
+        if (Math.random() < 0.55) {
+          const m = SPARK[Math.floor(Math.random() * SPARK.length)], o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = N(m);
+          const v = 0.035 + Math.random() * 0.03; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+          o.connect(g); g.connect(amb.bus); g.connect(amb.dl); o.start(t0); o.stop(t0 + 1);
+        }
+        amb.sparkAt += [0.35, 0.35, 0.7, 1.05][Math.floor(Math.random() * 4)];
+      }
+    };
+    amb.timer = setInterval(tick, 150); tick();
+    setLevel(amb.level0 ?? 1, 1.6);
+  }
+  function setLevel(x, sec = 0.8) {
+    x *= 0.25; // the music sits low, under everything
+    if (!amb) { pendingLevel = x; return; }
+    const c = ctx, g = amb.bus.gain; g.cancelScheduledValues(c.currentTime); g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime); g.exponentialRampToValueAtTime(Math.max(0.0001, x), c.currentTime + sec);
+  }
+  let pendingLevel = 1;
+  addEventListener('pointerup', () => { if (!amb) { startAmb(); if (amb) setLevel(pendingLevel, 1.6); } }, { passive: true });
+  addEventListener('keydown', () => { if (!amb) { startAmb(); if (amb) setLevel(pendingLevel, 1.6); } });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; document.visibilityState === 'hidden' ? ctx.suspend() : ctx.resume(); });
+  return {
+    ambLevel(x) { setLevel(x); },
+    // marker on paper: band-passed noise with a rough texture, only while the pen is down
+    // '2026' being written: a very quiet pencil on paper — tiny scratchy grains, only while the pen is down
+    scribble(segs, vol = 0.035) {
+      const c = ac(); if (!c || !on) return; if (c.state !== 'running') { const at = performance.now(); c.resume().then(() => { const late = (performance.now() - at) / 1000; if (c.state === 'running' && late < 0.4) this.scribble(segs.map(([a, b]) => [Math.max(0, a - late), Math.max(0.01, b - late)]), vol); }); return; } const t0 = c.currentTime + 0.02;
+      const sr = c.sampleRate, end = segs[segs.length - 1][1] + 0.1, n = c.createBuffer(1, Math.ceil(sr * end), sr), d = n.getChannelData(0);
+      let i = 0;
+      while (i < d.length) {
+        const len = Math.floor(sr * (0.004 + Math.random() * 0.012)), amp = 0.3 + Math.random() * 0.7, gap = Math.floor(sr * Math.random() * 0.012);
+        for (let j = 0; j < len && i + j < d.length; j++) d[i + j] = (Math.random() * 2 - 1) * amp * Math.sin(Math.PI * j / len);
+        i += len + gap;
+      }
+      const src = c.createBufferSource(), bp = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = n; bp.type = 'bandpass'; bp.Q.value = 0.6; lp.type = 'lowpass'; lp.frequency.value = 6000;
+      g.gain.setValueAtTime(0.0001, t0);
+      for (const [a, b] of segs) { g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(vol, t0 + a + 0.04); g.gain.setValueAtTime(vol * 0.8, t0 + Math.max(a + 0.05, b - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + b); }
+      bp.frequency.setValueAtTime(3200, t0); for (const [a, b] of segs) { bp.frequency.setValueAtTime(3000 + Math.random() * 400, t0 + a); bp.frequency.linearRampToValueAtTime(3600 + Math.random() * 500, t0 + b); }
+      src.connect(bp).connect(lp).connect(g).connect(sx); src.start(t0); src.stop(t0 + end);
+    },
+    // the album covers spreading out from the ring into the cross: an airy rising sweep that lands
+    spread(dur = 0.8, vol = 0.18) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const n = c.createBuffer(1, Math.ceil(c.sampleRate * (dur + 0.2)), c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = n; f.type = 'bandpass'; f.Q.value = 2.5;
+      f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(3800, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.15);
+      src.connect(f).connect(g).connect(sx); src.start(t); src.stop(t + dur + 0.2);
+      const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(990, t + dur);
+      og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(vol * 0.35, t + dur * 0.8); og.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
+      o.connect(og).connect(sx); o.start(t); o.stop(t + dur + 0.15);
+      setTimeout(() => { this.tok(1108.73, 0.4); setTimeout(() => this.tok(1318.51, 0.35), 90); }, dur * 1000);
+    },
+    // PEOPLE's colour shuffles: very small music-box notes
+    blip(freq, vol = 0.12) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      tine(c, t, freq, vol, 0.35, 0.4);
+    },
+    // a tiny rising sparkle (SOTY!!!, colours settling)
+    sparkle(base = 1318.5, vol = 0.22) { [1, 1.26, 1.5, 2].forEach((k, i) => setTimeout(() => this.tok(base * k, vol * (1 - i * 0.15)), i * 55)); },
+    // '톡': a music-box note
+    tok(freq, vol = 0.42) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      tine(c, t, freq, vol * 0.75, 0.6);
+    },
+    // a tiny glassy tick, in key
+    tick(vol = 0.3, f = 2200) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const q = KEY.reduce((a, b) => Math.abs(b - f / 2) < Math.abs(a - f / 2) ? b : a);
+      tine(c, t, q, vol * 0.35, 0.22, 0.35);
+    },
+    // paper swish for dragging the book desk
+    swish(vol = 0.1) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const n = c.createBuffer(1, Math.ceil(c.sampleRate * 0.22), c.sampleRate), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(1200, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.2);
+      env(g, t, vol, 0.05, 0.16); src.connect(f).connect(g).connect(sx); src.start(t);
+    },
+    // a soft low note for a cover that has no story yet
+    duk(vol = 0.45) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      tine(c, t, 220, vol * 0.7, 0.35, 0.2); tine(c, t + 0.09, 207.65, vol * 0.45, 0.35, 0.2);
+    },
+    // '뽁' → a two-note chime: up for opening/going in, down for closing/going back
+    pop(vol = 0.55, k = 1) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const base = k >= 1 ? (k > 1.1 ? 554.37 : 440) : (k < 0.85 ? 329.63 : 369.99);
+      const pair = k >= 1 ? [base, base * 1.5] : [base * 1.5, base];
+      tine(c, t, pair[0], vol * 0.38, 0.55, 0.5); tine(c, t + 0.09, pair[1], vol * 0.32, 0.8, 0.5);
+    },
+    // paper unfolding: a fluttering, airy rustle that opens up over 'dur' seconds
+    unfold(dur = 1, vol = 0.12, up = true) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005, sr = c.sampleRate;
+      const n = c.createBuffer(1, Math.ceil(sr * (dur + 0.3)), sr), d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) { const x = i / sr; d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.sin(2 * Math.PI * (11 + 6 * x / dur) * x)); }
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); src.buffer = n; f.type = 'bandpass'; f.Q.value = 0.8;
+      f.frequency.setValueAtTime(up ? 900 : 2600, t); f.frequency.exponentialRampToValueAtTime(up ? 2600 : 900, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.setValueAtTime(vol, t + dur * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
+      src.connect(f).connect(g).connect(sx); if (echo) { const sg = c.createGain(); sg.gain.value = 0.3; g.connect(sg).connect(echo); }
+      src.start(t); src.stop(t + dur + 0.3);
+    },
+    // '오옹~' — a round, vocal 'o' that glides up (zoom in) or down (zoom out) with a little wobble
+    ong(dir = 1, vol = 0.1) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005, dur = 0.42;
+      const [f0, f1] = dir > 0 ? [440, 659.26] : [659.26, 440];
+      const o = c.createOscillator(), o2 = c.createOscillator(), vib = c.createOscillator(), vg = c.createGain();
+      o.type = 'triangle'; o2.type = 'sine'; vib.frequency.value = 7; vg.gain.value = 9; vib.connect(vg); vg.connect(o.frequency); vg.connect(o2.frequency);
+      for (const x of [o, o2]) { x.frequency.setValueAtTime(f0, t); x.frequency.exponentialRampToValueAtTime(f0 * (dir > 0 ? 0.94 : 1.06), t + 0.06); x.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.75); }
+      o2.detune.value = 1200;
+      const form = c.createBiquadFilter(); form.type = 'bandpass'; form.frequency.value = 700; form.Q.value = 1.4; // 'o' vowel
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      const g = c.createGain(), g2 = c.createGain(); g2.gain.value = 0.18;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol * 0.9, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(form).connect(lp).connect(g); o2.connect(g2).connect(g); g.connect(sx);
+      if (echo) { const sg = c.createGain(); sg.gain.value = 0.35; g.connect(sg).connect(echo); }
+      [o, o2, vib].forEach(x => { x.start(t); x.stop(t + dur + 0.05); });
+    },
+    // a ball landing on its tag: a very light, soft-edged glass note (no bell partial), mostly echo
+    drop(freq, vol = 0.09) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); o.type = 'sine'; o.frequency.value = freq; lp.type = 'lowpass'; lp.frequency.value = 2400;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.018); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      o.connect(lp).connect(g).connect(sx); if (echo) { const sg = c.createGain(); sg.gain.value = 0.6; g.connect(sg).connect(echo); }
+      o.start(t); o.stop(t + 0.5);
+    },
+    // wink: a quick bright twinkle
+    wink(vol = 0.1) {
+      const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
+      [1108.73, 1318.51, 1760].forEach((f, i) => tine(c, t + i * 0.06, f, vol * (1 - i * 0.2), 0.6 + i * 0.15, 0.6));
+    }
+  };
+})();
+// one note per dot as it lands on its tag (ALBUM → FILMS → PEOPLE → BOOK), rising
+const DOT_LANDS = [[2.7, 880], [2.9, 1108.73], [3.1, 1318.51], [3.3, 1760]];
+// '2026' waits, blank, for the first touch: then it is written with sound while the music starts
+const WRITE_IDS = new Set(['194:8012']); // only the write-on mask; the group keeps its exit with the cover
+const WRITE_SEGS = [[0.05, 0.304], [0.314, 0.671], [0.696, 0.945], [0.955, 1.132], [1.151, 1.389], [1.411, 1.45]];
+const write = { at: null };
+const WRITE_DELAY = 1100; // ms: the music comes in first, then the pen
+function startWrite(now) { if (write.at !== null) return; const d = now ? 0 : WRITE_DELAY; write.at = performance.now() + d; setTimeout(() => SFX.scribble(WRITE_SEGS), d); }
+function introTick(scr, raw) {
+  scr.tWrite = write.at === null ? 0 : Math.max(0, Math.min(2, (performance.now() - write.at) / 1000));
+
+  const now = performance.now(), dt = intro.last ? Math.min(0.05, (now - intro.last) / 1000) : 0; intro.last = now;
+  if (intro.st === 'fwd') { const p0 = intro.t; intro.t += dt; if (intro.t >= T_END) { intro.t = T_END; intro.st = 'cat'; } for (const [L, f] of DOT_LANDS) if (p0 < L && intro.t >= L) SFX.drop(f); }
+  if (intro.st === 'rev') { const p0 = intro.t; intro.t -= dt * 1.4; if (intro.t <= T_FROM) { intro.t = T_FROM; intro.st = 'cover'; } for (const [L, f] of DOT_LANDS) if (p0 >= L && intro.t < L) SFX.drop(f * 0.75, 0.06); }
+  scr.tReal = raw <= 8 ? raw : 1.5 + ((raw - 1.5) % 6.5);
+  const t = intro.st === 'cover' ? Math.min(raw, T_FROM) : intro.t;
+  scr.apply(t);
+  if (scr.tWrite <= 0.06) { const g = scr.byId['194:8011']; if (g) g.style.visibility = 'hidden'; } // not even the pen's first dot before it writes
+}
+function hookMain(scr) {
+  for (const a of scr.anims) {
+    const top = a.el.parentNode === scr.root;
+    a.clock = (top && /^[AB]\//.test(a.n.nm)) || /^A\/점-/.test(a.n.nm) ? 'scroll' : 'real';
+    if (WRITE_IDS.has(a.n.i)) a.clock = 'write';
+  }
+  let acc = 0, accT = 0;
+  addEventListener('wheel', e => {
+    if (cur !== scr) return; e.preventDefault();
+    const now = performance.now(); if (now - accT > 300) acc = 0; accT = now; acc += e.deltaY;
+    if (acc > 40) { introGo(1); acc = 0; } else if (acc < -40) { introGo(-1); acc = 0; }
+  }, { passive: false });
+  addEventListener('keydown', e => { if (cur !== scr) return; if (['ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) introGo(1); if (['ArrowUp', 'PageUp'].includes(e.key)) introGo(-1); });
+  let d = null;
+  scr.root.addEventListener('pointerdown', e => { if (e.target.closest('.hit')) return; d = { x: e.clientX, y: e.clientY }; });
+  scr.root.addEventListener('pointerup', e => {
+    if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; d = null;
+    if (Math.hypot(dx, dy) < 8) { if (intro.st === 'cover') { if (write.at === null) { startWrite(); return; } SFX.tick(0.25, 1600); introGo(1); } return; } // tap: first one writes 2026, the next one moves on
+    if (dy < -40) introGo(1); else if (dy > 40) introGo(-1); // swipe up / down
+  });
+  scr.root.addEventListener('pointercancel', () => { d = null; });
+}
+
+/* ---------- ALBUM: swipe through big covers, tap to fold into the ring, spin it, tap a cover to open it ---------- */
+const RING_T = 1.7, PLAY_T = 1.8;
+const album = { mode: 'play', rot: 0, vel: 0, t: 0, anim: null }; window.__album = album;
+function albumParts(scr) {
+  if (scr.ring) return scr.ring;
+  const ring = (scr.byName['album ring'] || [])[0];
+  const kids = ring ? [...ring.children] : [];
+  const hint = null;
+  // album hold times: middle of each info box being fully shown
+  const holds = [];
+  for (const n of D.screens.album.tree) {
+    if (!/^box|^Group 2147203957/.test(n.nm) || !n.t || !n.t.OPACITY) continue;
+    const k = n.t.OPACITY; holds.push((k[1][0] + k[2][0]) / 2);
+  }
+  holds.sort((x, y) => x - y);
+  return scr.ring = { ring, kids, hint, holds, coverOf: null };
+}
+function calibrate(scr) { // which ring cover is the big one at each album
+  const R = albumParts(scr); if (R.coverOf) return R.coverOf;
+  const keep = scr.t; R.coverOf = new Map();
+  R.holds.forEach((h, i) => {
+    scr.apply(h); let best = null, bw = 0;
+    for (const k of R.kids) { const r = k.getBoundingClientRect(); if (r.width > bw) { bw = r.width; best = k; } }
+    if (best && !R.coverOf.has(best)) R.coverOf.set(best, i);
+  });
+  scr.apply(keep); return R.coverOf;
+}
+function hint() {}
+function setRot(scr, deg) { const R = albumParts(scr); const step = Math.floor(deg / 45); if (album.mode === 'ring' && album.step !== undefined && step !== album.step) SFX.tick(0.16, 1500); album.step = step; album.rot = deg; if (!R.ring) return; R.ring.style.rotate = `${deg}deg`; for (const k of R.kids) k.style.rotate = `${-deg}deg`; }
+function tween(scr, ms) { scr.root.classList.add('tween'); clearTimeout(scr.tw); scr.tw = setTimeout(() => scr.root.classList.remove('tween'), ms); }
+function albumReset(scr) { album.mode = 'play'; album.vel = 0; album.anim = null; setRot(scr, 0); hint(scr, ''); }
+function toRing(scr) {
+  SFX.pop(0.45, 0.8);
+  album.mode = 'hold'; album.anim = null; album.t = scr.t;
+  // the info box slides out first, then the covers fold back into the ring
+  const boxes = D.screens.album.tree.filter(n => /^box|^Group 2147203957/.test(n.nm)).map(n => scr.byId[n.i]).filter(Boolean);
+  // the box tucks in under the album cover: it slides left while its left edge is clipped at the cover
+  for (const b of boxes) { const w = b.offsetWidth + 10; b.style.clipPath = 'inset(-4px -4px -4px 0px)'; void b.offsetWidth; b.style.transition = 'translate .5s cubic-bezier(.65,0,.35,1), clip-path .5s cubic-bezier(.65,0,.35,1)'; b.style.translate = `-${w}px 0`; b.style.clipPath = `inset(-4px -4px -4px ${w}px)`; }
+  setTimeout(() => {
+    album.mode = 'ring'; tween(scr, 1100); scr.apply(RING_T);
+    setTimeout(() => { for (const b of boxes) { b.style.transition = 'none'; b.style.translate = ''; b.style.clipPath = ''; } }, 900);
+  }, 420);
+}
+function toAlbum(scr, i) {
+  SFX.pop(0.5, 1.15);
+  const R = albumParts(scr); album.mode = 'hold'; album.vel = 0; album.anim = null; album.drag = null;
+  tween(scr, 1100); setRot(scr, 0); album.t = R.holds[i]; scr.apply(album.t);
+  hint(scr, '좌우로 밀어서 넘기기 · 탭하면 전체 보기');
+}
+function glideTo(target) { album.anim = { from: album.t, to: target, t0: performance.now(), dur: Math.min(1100, 520 + Math.abs(target - album.t) * 120) }; }
+function albumTick() {
+  if (album.drag !== undefined && album.drag !== null) { album.t += (album.drag - album.t) * 0.18; return; } // follow the finger softly
+  const A = album.anim; if (!A) return;
+  const p = Math.min(1, (performance.now() - A.t0) / A.dur), e = 1 - Math.pow(1 - p, 4);
+  album.t = A.from + (A.to - A.from) * e; if (p >= 1) album.anim = null;
+}
+function hookAlbum(scr) {
+  const R = albumParts(scr); const root = scr.root;
+  let down = null, lastA = 0, lastT = 0, moved = false, t0 = 0;
+  const ang = e => { const r = (R.ring || root).getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
+  const scale = () => root.getBoundingClientRect().width / W;
+  root.addEventListener('pointerdown', e => {
+    if (cur !== scr || e.target.closest('.backchip,.back,.hit')) return;
+    e.preventDefault();
+    down = { x: e.clientX, y: e.clientY }; moved = false; album.rotT = album.rot; lastA = ang(e); lastT = performance.now(); album.vel = 0; album.anim = null;
+    if (album.mode === 'play') { album.t = Math.min(scr.t, R.holds[R.holds.length - 1]); }
+    t0 = album.t; album.drag = null; album.lt = 0;
+    root.setPointerCapture && root.setPointerCapture(e.pointerId);
+  });
+  root.addEventListener('pointermove', e => {
+    if (!down) return;
+    if (!moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { moved = true; if (album.mode === 'play') { album.mode = 'hold'; hint(scr, '좌우로 밀어서 넘기기 · 탭하면 전체 보기'); } }
+    if (!moved) return;
+    if (album.mode === 'ring') {
+      const a = ang(e); let d = a - lastA; if (d > 180) d -= 360; if (d < -180) d += 360;
+      const now = performance.now(); album.vel = d / Math.max(8, now - lastT) * 16; lastA = a; lastT = now;
+      album.rotT = (album.rotT ?? album.rot) + d;
+    } else { // scrub the real motion: one album ≈ 170px of swipe
+      const H = R.holds, span = (H[H.length - 1] - H[0]) / Math.max(1, H.length - 1);
+      const dy = (e.clientY - down.y) / scale(); // up = next, down = previous
+      const nt = Math.max(H[0] - 0.4, Math.min(H[H.length - 1] + 0.4, t0 - dy / 200 * span));
+      const now = performance.now(); album.tv = (nt - (album.drag ?? nt)) / Math.max(8, now - (album.lt || now)); album.lt = now; album.drag = nt;
+    }
+  });
+  const up = e => {
+    if (!down) return; const d = down; down = null;
+    if (moved) {
+      if (album.mode === 'hold') {
+        const H = R.holds; const dx = (e.clientY - d.y) / scale();
+        const proj = (album.drag ?? album.t) + (album.tv || 0) * 220; album.drag = null; album.tv = 0;
+        let i = H.reduce((bi, h, k) => Math.abs(h - proj) < Math.abs(H[bi] - proj) ? k : bi, 0);
+        const i0 = H.reduce((bi, h, k) => Math.abs(h - t0) < Math.abs(H[bi] - t0) ? k : bi, 0);
+        if (i === i0 && Math.abs(dx) > 40) i = Math.max(0, Math.min(H.length - 1, i0 + (dx < 0 ? 1 : -1)));
+        i = Math.max(i0 - 1, Math.min(i0 + 1, i)); // one album per swipe
+        if (i !== i0) SFX.tok(i > i0 ? 990 : 740, 0.32); glideTo(H[i]);
+      }
+      return;
+    }
+    if (album.mode === 'ring') {
+      const map = calibrate(scr);
+      for (const [k, i] of map) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { toAlbum(scr, i); return; } }
+      // a cover without a story: a small shake, the ring stays
+      for (const k of R.kids) { const r = k.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { SFX.duk(); k.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 260, easing: 'ease-out' }); } }
+      return;
+    }
+    toRing(scr);
+  };
+  root.addEventListener('pointerup', up); root.addEventListener('pointercancel', () => { down = null; });
+  (function spin() {
+    if (album.mode === 'ring') {
+      if (down && album.rotT != null) setRot(scr, album.rot + (album.rotT - album.rot) * 0.25);
+      else if (Math.abs(album.vel) > 0.02) { setRot(scr, album.rot + album.vel); album.vel *= 0.955; album.rotT = album.rot; }
+    }
+    requestAnimationFrame(spin);
+  })();
+}
+
+const CAT = { ALBUM: 'album', FILMS: 'films', PEOPLE: 'people', BOOK: 'books' };
+const HUB_TABS = { 'Group 7': 'album', 'Group 8': 'films', 'Group 11': 'people', 'Group 10': 'books' };
+const BACK_IDS = { album: '160:261467', films: '147:95', people: '160:277533' };
+const TAG_COL = { album: '#6adebb', films: '#c19ce2', people: '#087fdb', book: '#d4c198' };
+function pointer(scr) { // the swirl arrow + a dot that rides with it
+  if (scr.ptr) return scr.ptr;
+  const arrow = (scr.byName['B/롤리팝'] || scr.byName['Group 2147203874'] || [])[0];
+  if (!arrow) return null;
+  arrow.classList.add('arrow');
+  // the arrow only moves with the hover: drop its own idle wiggle
+  scr.anims = scr.anims.filter(a => {
+    if (a.el !== arrow && !arrow.contains(a.el)) return true;
+    if (a.el === arrow && a.n.t && a.n.t.OPACITY && scr.key === 'main') { a.n = Object.assign({}, a.n, { t: { OPACITY: a.n.t.OPACITY } }); return true; }
+    a.el.style.transform = ''; return false;
+  });
+  let timer = null;
+  const p = scr.ptr = {
+    to(tag) {
+      clearTimeout(timer);
+      const ax = arrow.offsetLeft + arrow.offsetWidth, ay = arrow.offsetTop + arrow.offsetHeight / 2;
+      const tx = tag.offsetLeft - 16, ty = tag.offsetTop + tag.offsetHeight / 2;
+      arrow.style.translate = `${tx - ax}px ${ty - ay}px`;
+    },
+    hide() { clearTimeout(timer); arrow.classList.add('gone'); arrow.style.translate = '0px 0px'; setTimeout(() => arrow.classList.remove('gone'), 900); },
+    home() { clearTimeout(timer); timer = setTimeout(() => { arrow.style.translate = '0px 0px'; }, 140); }
+  };
+  return p;
+}
+function tagHover(el, key, ok, scr) {
+  el.classList.add('hit', 'tag'); el.hoverStart = null;
+  // the tag's own motion runs only on hover; no dimming
+  for (const an of scr.anims) {
+    if (an.el === el || !el.contains(an.el)) continue;
+    const t = Object.assign({}, an.n.t || {}); delete t.OPACITY; an.el.style.opacity = 1;
+    an.n = Object.assign({}, an.n, { t });
+    const ks = Object.values(t).filter(Array.isArray).flat();
+    if (!ks.length) { an.dead = true; continue; }
+    an.gate = el; an.gateT0 = Math.min(...ks.map(k => k[0])); an.gateLoop = Math.max(0.6, Math.max(...ks.map(k => k[0])) - an.gateT0 + 0.25);
+  }
+  scr.anims = scr.anims.filter(an => !an.dead);
+  let busy = false;
+  el.addEventListener('pointerenter', e => { if (!ok()) return; if (e.pointerType === 'mouse') SFX.tick(0.1, 2800); el.hoverStart = performance.now(); const p = pointer(scr); p && p.to(el); });
+  el.addEventListener('pointerleave', () => { el.hoverStart = null; });
+  el.addEventListener('click', e => {
+    e.stopPropagation(); if (!ok() || busy) return; busy = true;
+    const p = pointer(scr); if (p) p.hide(); SFX.pop();
+    el.classList.add('press'); setTimeout(() => { el.classList.remove('press'); el.hoverStart = null; busy = false; show(key); }, 220);
+  });
+}
+function hookTabs(scr) {
+  if (scr.key === 'main') {
+    for (const [lab, key] of Object.entries(CAT)) for (const el of scr.byName['B/탭' + lab] || []) tagHover(el, key, () => cur === scr && scr.t > 3.8, scr);
+  }
+  if (scr.key === 'hub' || scr.key === 'main') pointer(scr);
+  if (scr.key === 'hub') {
+    for (const [nm, key] of Object.entries(HUB_TABS)) for (const el of scr.byName[nm] || []) tagHover(el, key, () => cur === scr, scr);
+  }
+  if (['album', 'films', 'people', 'book', 'books', 'book7'].includes(scr.key)) {
+    const backTo = () => { SFX.tick(); return scr.key === 'book7' ? show('books') : goHome(); };
+    const back = mk('div', 'back'); back.title = 'back'; back.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(back);
+    const chip = mk('button', 'backchip'); chip.type = 'button'; chip.setAttribute('aria-label', scr.key === 'book7' ? 'BOOK으로' : '메인으로'); chip.innerHTML = `<img src="${D.backIcon}" alt="">`; { const BT = { album: 122.4, films: 122.4, people: 115.79, books: 122.4, book7: 122.4 }; const t = BT[scr.key] != null ? BT[scr.key] : 112.16; chip.style.top = (t - 9.3) + 'px'; }
+    chip.addEventListener('click', e => { e.stopPropagation(); backTo(); }); scr.root.appendChild(chip);
+    const lab = scr.byId[BACK_IDS[scr.key]]; if (lab) { lab.classList.add('hit'); lab.addEventListener('click', e => { e.stopPropagation(); backTo(); }); }
+  }
+}
+for (const k of Object.keys(D.screens)) hookTabs(S(k));
+hookAlbum(S('album'));
+hookMain(S('main'));
+hookBooks(S('books'));
+hookPeople(S('people'));
+hookFilms(S('films'));
+// the page itself never zooms (iOS double-tap and pinch on the page); our own pinch-zoom on the book screens still works
+(() => { let lastTouch = 0;
+  document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouch < 350) e.preventDefault(); lastTouch = now; }, { passive: false });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+})();
+hookZoom(S('book7'));
+
+let stageBox = [0, 0];
+// vertical range of each screen that holds content (design px); the rest is plain background
+const BAND = { main: [52, 770], hub: [52, 770], album: [66, 610], films: [66, 668], people: [66, 722], books: [66, 730], book7: [66, 730] };
+const lvhProbe = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:100lvh;visibility:hidden;pointer-events:none'; document.documentElement.appendChild(d); return d; })();
+function fit() {
+  const vw = document.documentElement.clientWidth || innerWidth;
+  const vh = innerHeight; // the visible area between Safari's bars
+  const phone = vw < 500 || (matchMedia('(pointer:coarse)').matches && vw < vh);
+  document.body.classList.toggle('phone', phone);
+  if (!phone) { app.style.left = app.style.top = app.style.transformOrigin = ''; const s = Math.min(vw / W, innerHeight / H); app.style.transform = `translate(-50%,-50%) scale(${s})`; return; }
+  // phone: fill the width; only the empty top/bottom background of each screen is trimmed so its content stays whole.
+  // If a screen's content is still taller than the phone, it shrinks just enough to fit (small side margins).
+  const [ba, bb] = BAND[cur ? cur.key : 'main'] || [0, H];
+  let s = vw / W; if ((bb - ba) * s > vh) s = vh / (bb - ba);
+  const Vd = vh / s; // visible design height
+  let o; // design y shown at the top of the screen
+  if (Vd >= H) o = (H - Vd) / 2; else o = ba; // every screen starts at its band top, so the back button sits in the same spot on each
+  const x = (vw - W * s) / 2, y = -o * s;
+  app.style.left = '0'; app.style.top = '0'; app.style.transformOrigin = '0 0';
+  app.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  stageBox = [y, y + H * s]; if (cur) edgeColor(cur.key);
+}
+addEventListener('resize', fit); window.visualViewport && visualViewport.addEventListener('resize', fit); fit();
+show('main', 0);
+// hold the intro at its first frame until the cover's images are decoded, so the '2026' lettering is seen being written on slow phones
+manualT = 0; app.style.opacity = 0;
+(() => {
+  const imgs = [...S('main').root.querySelectorAll('img')];
+  const ready = Promise.all(imgs.map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => {})));
+  const go = () => { if (manualT === null) return; manualT = null; start = performance.now(); app.style.transition = document.body.classList.contains('phone') ? 'transform .5s cubic-bezier(.22,1,.36,1), opacity .35s' : 'opacity .35s'; app.style.opacity = 1; };
+  const vis = () => document.visibilityState === 'visible' ? Promise.resolve() : new Promise(r => document.addEventListener('visibilitychange', function h() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', h); r(); } }));
+  Promise.race([ready, new Promise(r => setTimeout(r, 6000))]).then(vis).then(() => requestAnimationFrame(() => requestAnimationFrame(go)));
+})();
+requestAnimationFrame(frame);
+
+// test hooks
+window.__bias = { show: k => show(k, 0), seek: t => { manualT = t; }, run: () => { manualT = null; start = performance.now(); }, pause: p => { paused = p; }, apply: (k, t) => { if (cur.key !== k) show(k, 0); cur.apply(t); } };
+})();
+</script>
+</body></html>

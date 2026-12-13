@@ -369,6 +369,61 @@ function runCues(key, t) {
   if (t >= p) { for (const [ct, f] of list) if (ct > p && ct <= t) f(); }
   else { const L = LOOP[key] || [0, 0]; for (const [ct, f] of list) if (ct > p || (ct >= L[0] && ct <= t)) f(); }
 }
+
+/* ---------- MUSIC version: each album plays its song's preview (Apple Music's official 30-second previews) ---------- */
+const MUSIC = !!window.__BIAS_MUSIC__;
+const SONGS = [ // in the order the albums appear
+  { q: ['Snow Strippers Know My Name', 'Know My Name Snow Strippers'], must: 'know my name' },
+  { q: ['100 gecs Doritos & Fritos', 'Doritos Fritos 100 gecs'], must: 'doritos' },
+  { q: ['Jockstrap Acid', 'Acid Jockstrap'], must: 'acid' },
+  { q: ['Perfect Pinterest Garden Ninajirachi underscores', 'Porter Robinson Perfect Pinterest Garden'], must: 'pinterest' },
+  { q: ['Cobrah Only Fire Sweat It Out', 'SWEAT IT OUT Cobrah'], must: 'sweat it out' }
+];
+const music = { el: null, idx: -1, urls: [], want: -1 };
+function silentWav() { // a 0.1 s silent WAV, made on the spot
+  const n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+if (MUSIC) {
+  music.el = new Audio(); music.el.loop = true; music.el.preload = 'auto'; music.el.playsInline = true;
+  // phones only let audio start from a touch: prime the player on the first one
+  addEventListener('pointerup', function prime() { removeEventListener('pointerup', prime); const a = music.el; a.src = silentWav(); a.play().then(() => a.pause()).catch(() => {}); }, { passive: true });
+  // look up each preview once (JSONP — the Search API is meant to be called straight from the page)
+  SONGS.forEach((song, i) => {
+    let tries = 0;
+    const ask = () => {
+      const q = song.q[tries]; if (!q) return; const cb = '__bias_song' + i + '_' + tries;
+      window[cb] = res => { delete window[cb];
+        const hit = (res.results || []).find(r => r.previewUrl && (r.trackName || '').toLowerCase().includes(song.must));
+        if (hit) { music.urls[i] = hit.previewUrl; if (music.want === i) playSong(i); } else { tries++; ask(); } };
+      const sc = document.createElement('script'); sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=10&country=KR&callback=${cb}`;
+      sc.onerror = () => { tries++; ask(); }; document.head.appendChild(sc);
+    };
+    ask();
+  });
+}
+function playSong(i) {
+  music.want = i; const a = music.el; if (!a) return;
+  if (i < 0) { if (!a.paused) a.pause(); music.idx = -1; SFX.ambLevel(cur && (cur.key === 'main' || cur.key === 'hub') ? 1 : 0.35); return; }
+  if (music.idx === i && !a.paused) return;
+  const url = music.urls[i]; if (!url) return;
+  music.idx = i; a.src = url; a.currentTime = 0; a.play().catch(() => {});
+  SFX.ambLevel(0.0001); // the music steps aside while a song plays
+}
+if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n'); cr.textContent = '♪ 30초 미리듣기 · Apple Music';
+  cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5'; al.root.appendChild(cr); }, 0);
+const BOXWIN = []; // [in, out] of each album's info box on the album timeline
+if (D.screens.album) for (const n of D.screens.album.tree) if (/^box|^Group 2147203957/.test(n.nm) && n.t && n.t.OPACITY) { const k = n.t.OPACITY; BOXWIN.push([k[0][0], k[3][0]]); }
+BOXWIN.sort((a, b) => a[0] - b[0]);
+function musicTick() {
+  if (!MUSIC) return;
+  if (!cur || cur.key !== 'album' || album.mode === 'ring') { if (music.want !== -1 || (music.el && !music.el.paused)) playSong(-1); return; }
+  const t = album.mode === 'play' ? cur.t : album.t;
+  const i = BOXWIN.findIndex(([a, b]) => t >= a - 0.2 && t <= b + 0.6);
+  if (i >= 0 && i !== music.want) playSong(i);
+}
 function frame(now) {
   if (cur && !paused) {
     const raw = manualT !== null ? manualT : (now - start) / 1000;
@@ -377,6 +432,7 @@ function frame(now) {
     else if (cur.key === 'album' && album.mode === 'hold') { albumTick(); cur.apply(album.t); }
     else { const st = screenTime(cur.key, Math.max(0, raw)); if (cur.key !== 'album' || album.mode === 'play') runCues(cur.key, st); else cuePrev.key = null; cur.apply(st); }
   }
+  musicTick();
   requestAnimationFrame(frame);
 }
 
