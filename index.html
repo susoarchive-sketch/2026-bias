@@ -570,7 +570,7 @@ const SFX = (() => {
     if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C();
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
       out = ctx.createGain(); out.gain.value = 0.9; out.connect(comp).connect(ctx.destination);
-      sx = ctx.createGain(); sx.gain.value = 0.55; sx.connect(out); // interaction sounds sit gently under the music
+      sx = ctx.createGain(); sx.gain.value = 0.42; const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2000; soft.Q.value = 0.5; sx.connect(soft).connect(out); // interaction sounds: low, rounded, under the music
       // soft echo shared by the interaction sounds, like the music's
       echo = ctx.createDelay(1); echo.delayTime.value = 0.36; const efb = ctx.createGain(); efb.gain.value = 0.32; const ew = ctx.createGain(); ew.gain.value = 0.45;
       echo.connect(efb).connect(echo); echo.connect(ew).connect(sx); }
@@ -590,7 +590,7 @@ const SFX = (() => {
 
   // one music-box tine: sine with a faint bell partial, soft attack, ringing decay, sent to the echo
   const tine = (c, t, freq, vol, dec = 0.55, send = 0.5) => {
-    const g = c.createGain(); env(g, t, vol, 0.014, dec);
+    const g = c.createGain(); env(g, t, vol, 0.025, dec);
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = freq; o.connect(g);
     const o2 = c.createOscillator(), g2 = c.createGain(); o2.type = 'sine'; o2.frequency.value = freq * 3.01; g2.gain.value = 0.05; o2.connect(g2).connect(g);
     g.connect(sx); if (echo && send) { const sg = c.createGain(); sg.gain.value = send; g.connect(sg).connect(echo); }
@@ -694,8 +694,8 @@ const SFX = (() => {
     // a tiny glassy tick, in key
     tick(vol = 0.3, f = 2200) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const q = KEY.reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a);
-      tine(c, t, q, vol * 0.45, 0.14, 0.25);
+      const q = KEY.reduce((a, b) => Math.abs(b - f / 2) < Math.abs(a - f / 2) ? b : a);
+      tine(c, t, q, vol * 0.35, 0.22, 0.35);
     },
     // paper swish for dragging the book desk
     swish(vol = 0.1) {
@@ -714,9 +714,9 @@ const SFX = (() => {
     // '뽁' → a two-note chime: up for opening/going in, down for closing/going back
     pop(vol = 0.55, k = 1) {
       const c = ac(); if (!c || !on || c.state !== 'running') return; const t = c.currentTime + 0.005;
-      const base = k >= 1 ? (k > 1.1 ? 1108.73 : 880) : (k < 0.85 ? 659.26 : 739.99);
+      const base = k >= 1 ? (k > 1.1 ? 554.37 : 440) : (k < 0.85 ? 329.63 : 369.99);
       const pair = k >= 1 ? [base, base * 1.5] : [base * 1.5, base];
-      tine(c, t, pair[0], vol * 0.55, 0.45); tine(c, t + 0.075, pair[1], vol * 0.5, 0.7);
+      tine(c, t, pair[0], vol * 0.38, 0.55, 0.5); tine(c, t + 0.09, pair[1], vol * 0.32, 0.8, 0.5);
     },
     // paper unfolding: a fluttering, airy rustle that opens up over 'dur' seconds
     unfold(dur = 1, vol = 0.12, up = true) {
