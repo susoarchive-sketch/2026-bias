@@ -636,6 +636,7 @@ const SFX = (() => {
     setLevel(amb.level0 ?? 1, 1.6);
   }
   function setLevel(x, sec = 0.8) {
+    x *= 0.5; // the music sits low, under everything
     if (!amb) { pendingLevel = x; return; }
     const c = ctx, g = amb.bus.gain; g.cancelScheduledValues(c.currentTime); g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime); g.exponentialRampToValueAtTime(Math.max(0.0001, x), c.currentTime + sec);
   }
