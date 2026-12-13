@@ -441,7 +441,7 @@ function playSong(i, keep) {
   stopAll(); const a = music.el; a.src = url; a.currentTime = SONG_START[i] || 0;
   a.play().then(() => { music.idx = i; music.live = false; showChip(false); SFX.ambLevel(0.0001); }).catch(() => showChip(true)); // blocked → one tap starts it
 }
-if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n');
+if (MUSIC && D.screens.album) setTimeout(() => { const al = S('album'); const cr = mk('div', 'n songnote');
   cr.style.cssText = 'position:absolute;left:16px;top:640px;font:500 9px/1.3 system-ui,-apple-system,sans-serif;letter-spacing:.02em;color:#9a9a9a;z-index:5;white-space:nowrap'; al.root.appendChild(cr); music.credit = cr; musicStatus(); }, 0);
 function musicStatus() { const el = music.credit; if (!el) return; const n = music.urls.filter(Boolean).length;
   el.textContent = `♪ 커버를 누르면 30초 미리듣기 · Apple Music  (music v11 · ${n}/5)`; }
@@ -971,7 +971,7 @@ function albumParts(scr) {
 }
 function calibrate(scr) { // which ring cover is the big one at each album
   const R = albumParts(scr); if (R.coverOf) return R.coverOf;
-  const keep = scr.t; R.coverOf = new Map();
+  const keep = scr.t, keepRot = album.rot; R.coverOf = new Map(); setRot(scr, 0); // measure with the ring unturned, or a spun ring pairs covers with the wrong albums
   const R0 = scr.root.getBoundingClientRect(), sc = R0.width / W;
   R.holds.forEach((h, i) => {
     scr.apply(h); let best = null, bw = 0;
@@ -981,6 +981,7 @@ function calibrate(scr) { // which ring cover is the big one at each album
     if (best && !R.coverOf.has(best)) R.coverOf.set(best, i);
   });
   window.__coverMap = [...R.coverOf.entries()].map(([k, i]) => [R.kids.indexOf(k), i]);
+  setRot(scr, keepRot);
   scr.apply(keep); return R.coverOf;
 }
 function hint() {}
