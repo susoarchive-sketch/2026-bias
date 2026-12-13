@@ -273,7 +273,7 @@ const EDGE = { main: ['#fcff02', '#fffffe'], hub: ['#fcff02', '#fffffe'], album:
 function edgeColor(key) {
   const [t, b] = EDGE[key] || ['#ffffff', '#ffffff'];
   // the strip under the status bar / Dynamic Island takes the screen's top colour, the bottom strip its bottom colour
-  document.documentElement.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) fixed`; document.documentElement.style.backgroundColor = t;
+  const he = document.documentElement.style; he.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%) no-repeat fixed`; he.backgroundColor = b; // anything outside the page (behind Safari's bottom bar) takes the bottom colour
   if (document.body.classList.contains('phone')) { document.body.style.background = `linear-gradient(${t} 0 50%, ${b} 50% 100%)`; document.body.style.minHeight = '100lvh'; }
   else { document.body.style.background = ''; document.body.style.minHeight = ''; }
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t);
