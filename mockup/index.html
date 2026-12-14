@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026 Bias · Instagram mockup</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1b1b; overflow: hidden; }
+  /* the Instagram post, 1080 x 1350 design px, scaled to fit the window (or 1:1 with ?scale=1) */
+  #post { position: absolute; left: 50%; top: 50%; width: 1080px; height: 1350px; transform-origin: 0 0;
+          background: linear-gradient(180deg, #fcff0a 0%, #fdff53 30%, #feff9b 59%, #ffffe4 89%, #ffffff 100%); overflow: hidden; }
+  #phone { position: absolute; left: 321px; top: 217px; width: 440px; height: 916px; pointer-events: none; }
+  #screen { position: absolute; left: 340px; top: 239px; width: 403px; height: 874px; border-radius: 60px; overflow: hidden; background: #fff;
+            -webkit-mask-image: -webkit-radial-gradient(white, black); }   /* keeps the iframe clipped to the rounded corners */
+  #screen iframe { position: absolute; inset: 0; width: 403px; height: 874px; border: 0; display: block; }
+  #island { position: absolute; left: 50%; top: 11px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; pointer-events: none; z-index: 3; }
+  #touch { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+           background: rgba(255,255,255,.45); border: 2px solid rgba(0,0,0,.55); box-shadow: 0 2px 8px rgba(0,0,0,.15);
+           pointer-events: none; z-index: 4; opacity: 0; transform: scale(.6); transition: opacity .3s, transform .3s; }
+  #touch.down { opacity: .9; transform: scale(1); transition: opacity .12s, transform .12s; }
+  #touch.up { opacity: 0; transform: scale(1.35); }
+  #help { position: fixed; left: 12px; bottom: 10px; color: #888; font: 12px/1.5 -apple-system, sans-serif; }
+  .hide-ui #help { display: none; }
+</style>
+</head>
+<body>
+<div id="post">
+  <img id="phone" src="phone.png" alt="">
+  <div id="screen">
+    <iframe id="site" src="../music/" allow="autoplay"></iframe>
+    <div id="island"></div>
+    <div id="touch"></div>
+  </div>
+</div>
+<div id="help">R 처음부터 다시 · T 터치 표시 켜기/끄기 · I 다이내믹 아일랜드 켜기/끄기 · H 이 안내 숨기기</div>
+<script>
+const post = document.getElementById('post'), frame = document.getElementById('site'), touch = document.getElementById('touch'), island = document.getElementById('island');
+const q = new URLSearchParams(location.search);
+function fit() {
+  const s = q.get('scale') ? +q.get('scale') : Math.min(innerWidth / 1080, innerHeight / 1350);
+  post.style.transform = `scale(${s}) translate(-50%,-50%)`;
+}
+addEventListener('resize', fit); fit();
+
+// touch marker: follows presses inside the site (same origin, so the iframe's events are readable)
+let showTouch = q.get('touch') !== '0', down = false;
+function hook() {
+  let doc; try { doc = frame.contentDocument; } catch (e) { return; }
+  if (!doc) return;
+  const st = doc.createElement('style'); st.textContent = '*{cursor:none!important}'; doc.head.appendChild(st);   // the circle stands in for the cursor
+  const place = e => { touch.style.left = e.clientX + 'px'; touch.style.top = e.clientY + 'px'; };
+  doc.addEventListener('pointerdown', e => { if (!showTouch) return; down = true; place(e); touch.className = 'down'; }, true);
+  doc.addEventListener('pointermove', e => { if (down) place(e); }, true);
+  const up = () => { if (!down) return; down = false; touch.className = 'up'; };
+  doc.addEventListener('pointerup', up, true); doc.addEventListener('pointercancel', up, true);
+  doc.addEventListener('wheel', e => { if (!showTouch) return; place(e); touch.className = 'down'; clearTimeout(hook.w); hook.w = setTimeout(() => touch.className = 'up', 250); }, { capture: true, passive: true });
+}
+frame.addEventListener('load', hook);
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'r') frame.src = frame.src;
+  if (k === 't') showTouch = !showTouch;
+  if (k === 'i') island.style.display = island.style.display === 'none' ? '' : 'none';
+  if (k === 'h') document.body.classList.toggle('hide-ui');
+});
+// keys pressed while the site has focus still work
+frame.addEventListener('load', () => { try { frame.contentWindow.addEventListener('keydown', e => dispatchEvent(new KeyboardEvent('keydown', { key: e.key }))); } catch (e) {} });
+if (q.get('island') === '0') island.style.display = 'none';
+if (q.get('ui') === '0') document.body.classList.add('hide-ui');
+</script>
+</body>
+</html>
