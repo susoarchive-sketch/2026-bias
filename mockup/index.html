@@ -45,12 +45,13 @@ addEventListener('resize', fit); fit();
 
 // touch marker: follows presses inside the site (same origin, so the iframe's events are readable)
 let showTouch = q.get('touch') !== '0', down = false, hideCursor = q.get('cursor') === '0';
+function setCursor() { if (hook.st) hook.st.textContent = hideCursor ? '*{cursor:none!important}' : ''; }
 function hook() {
   let doc; try { doc = frame.contentDocument; } catch (e) { return; }
   if (!doc) return;
   // the real cursor stays visible while you find your way around; press C to hide it for recording —
   // then a faint dot shows where you're pointing and the full circle shows each press
-  hook.st = doc.createElement('style'); hook.st.textContent = '*{cursor:none!important}'; hook.st.disabled = !hideCursor; doc.head.appendChild(hook.st);
+  hook.st = doc.createElement('style'); doc.head.appendChild(hook.st); setCursor();
   const place = e => { touch.style.left = e.clientX + 'px'; touch.style.top = e.clientY + 'px'; };
   doc.addEventListener('pointermove', e => { if (!down && hideCursor) { place(e); touch.className = 'hover'; } }, true);
   doc.addEventListener('pointerleave', () => { if (!down) touch.className = ''; }, true);
@@ -65,7 +66,7 @@ frame.addEventListener('load', hook);
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'r') frame.src = frame.src;
-  if (k === 'c') { hideCursor = !hideCursor; if (hook.st) hook.st.disabled = !hideCursor; if (!hideCursor && !down) touch.className = ''; }
+  if (k === 'c') { hideCursor = !hideCursor; setCursor(); if (!hideCursor && !down) touch.className = ''; }
   if (k === 't') showTouch = !showTouch;
   if (k === 'i') island.style.display = island.style.display === 'none' ? '' : 'none';
   if (k === 'h') document.body.classList.toggle('hide-ui');
