@@ -19,6 +19,7 @@
            pointer-events: none; z-index: 4; opacity: 0; transform: scale(.6); transition: opacity .3s, transform .3s; }
   #touch.down { opacity: .9; transform: scale(1); transition: opacity .12s, transform .12s; }
   #touch.up { opacity: 0; transform: scale(1.35); }
+  #touch.hover { opacity: .35; transform: scale(.45); transition: opacity .2s, transform .2s; }
   #help { position: fixed; left: 12px; bottom: 10px; color: #888; font: 12px/1.5 -apple-system, sans-serif; }
   .hide-ui #help { display: none; }
 </style>
@@ -32,7 +33,7 @@
     <div id="touch"></div>
   </div>
 </div>
-<div id="help">R 처음부터 다시 · T 터치 표시 켜기/끄기 · I 다이내믹 아일랜드 켜기/끄기 · H 이 안내 숨기기</div>
+<div id="help">C 마우스 커서 숨기기/보이기 (녹화할 땐 숨기기) · R 처음부터 다시 · T 터치 표시 켜기/끄기 · I 다이내믹 아일랜드 켜기/끄기 · H 이 안내 숨기기</div>
 <script>
 const post = document.getElementById('post'), frame = document.getElementById('site'), touch = document.getElementById('touch'), island = document.getElementById('island');
 const q = new URLSearchParams(location.search);
@@ -43,15 +44,19 @@ function fit() {
 addEventListener('resize', fit); fit();
 
 // touch marker: follows presses inside the site (same origin, so the iframe's events are readable)
-let showTouch = q.get('touch') !== '0', down = false;
+let showTouch = q.get('touch') !== '0', down = false, hideCursor = q.get('cursor') === '0';
 function hook() {
   let doc; try { doc = frame.contentDocument; } catch (e) { return; }
   if (!doc) return;
-  const st = doc.createElement('style'); st.textContent = '*{cursor:none!important}'; doc.head.appendChild(st);   // the circle stands in for the cursor
+  // the real cursor stays visible while you find your way around; press C to hide it for recording —
+  // then a faint dot shows where you're pointing and the full circle shows each press
+  hook.st = doc.createElement('style'); hook.st.textContent = '*{cursor:none!important}'; hook.st.disabled = !hideCursor; doc.head.appendChild(hook.st);
   const place = e => { touch.style.left = e.clientX + 'px'; touch.style.top = e.clientY + 'px'; };
+  doc.addEventListener('pointermove', e => { if (!down && hideCursor) { place(e); touch.className = 'hover'; } }, true);
+  doc.addEventListener('pointerleave', () => { if (!down) touch.className = ''; }, true);
   doc.addEventListener('pointerdown', e => { if (!showTouch) return; down = true; place(e); touch.className = 'down'; }, true);
   doc.addEventListener('pointermove', e => { if (down) place(e); }, true);
-  const up = () => { if (!down) return; down = false; touch.className = 'up'; };
+  const up = () => { if (!down) return; down = false; touch.className = 'up'; if (hideCursor) setTimeout(() => { if (!down) touch.className = 'hover'; }, 320); };
   doc.addEventListener('pointerup', up, true); doc.addEventListener('pointercancel', up, true);
   doc.addEventListener('wheel', e => { if (!showTouch) return; place(e); touch.className = 'down'; clearTimeout(hook.w); hook.w = setTimeout(() => touch.className = 'up', 250); }, { capture: true, passive: true });
 }
@@ -60,6 +65,7 @@ frame.addEventListener('load', hook);
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'r') frame.src = frame.src;
+  if (k === 'c') { hideCursor = !hideCursor; if (hook.st) hook.st.disabled = !hideCursor; if (!hideCursor && !down) touch.className = ''; }
   if (k === 't') showTouch = !showTouch;
   if (k === 'i') island.style.display = island.style.display === 'none' ? '' : 'none';
   if (k === 'h') document.body.classList.toggle('hide-ui');
